@@ -11,13 +11,16 @@ import (
 )
 
 // fakeRepository tiene un espacio con id 1, abierto de 8 a 20.
-type fakeRepository struct{ bookings []Booking }
+type fakeRepository struct {
+	bookings []Booking
+	services map[int64]ServiceInfo
+}
 
 func (f *fakeRepository) FindSpace(_ context.Context, spaceID int64) (Space, error) {
 	if spaceID != 1 {
 		return Space{}, ErrSpaceNotFound
 	}
-	return Space{PricePerHour: 1000, Timezone: "America/Mexico_City", OpeningHour: 8, ClosingHour: 20}, nil
+	return Space{BranchID: 10, PricePerHour: 1000, Timezone: "America/Mexico_City", OpeningHour: 8, ClosingHour: 20}, nil
 }
 
 func (f *fakeRepository) ListBusy(context.Context, int64, time.Time, time.Time) ([]Period, error) {
@@ -72,6 +75,23 @@ func (f *fakeRepository) Cancel(_ context.Context, id int64) error {
 		}
 	}
 	return ErrAlreadyCancelled
+}
+
+func (f *fakeRepository) FindService(_ context.Context, id int64) (ServiceInfo, error) {
+	info, ok := f.services[id]
+	if !ok {
+		return ServiceInfo{}, ErrInvalidInput
+	}
+	return info, nil
+}
+
+func (f *fakeRepository) ReplaceServices(_ context.Context, bookingID int64, services []BookedService, total int64) error {
+	for i := range f.bookings {
+		if f.bookings[i].ID == bookingID {
+			f.bookings[i].Services, f.bookings[i].TotalPrice = services, total
+		}
+	}
+	return nil
 }
 
 // Son las 10:30 del 10 de enero en la Ciudad de México (16:30 UTC).

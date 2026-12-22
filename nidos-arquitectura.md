@@ -37,6 +37,8 @@ Además: `member@nidos.test` (activo) y `blocked@nidos.test` (bloqueado). La con
 - Todos los precios están en dólares (USD) y se guardan como enteros en centavos.
 - El pago se hace en la sede. La app solo calcula y muestra el total.
 - La reserva guarda los precios vigentes al crearse. Cambiar un precio no altera reservas anteriores.
+- Los servicios se pueden cambiar hasta un minuto antes del inicio. Los que ya estaban conservan su precio; los nuevos usan el actual.
+- Un servicio desactivado que ya estaba en la reserva se puede mantener o reducir, no aumentar.
 - Un servicio solo se puede reservar con un espacio de su misma sede.
 
 **Reglas de sedes y administración**
@@ -174,7 +176,7 @@ users (admin) N-1 coworkings
 | `coworkings` | `name` |
 | `branches` | `name`, `address`, `timezone`, `opening_hour`, `closing_hour` |
 | `spaces` | `name`, `type` (`desk`, `meeting_room`, `private_office`), `description`, `capacity`, `price_per_hour`, `active` |
-| `services` | `price`, `active` |
+| `services` | `name`, `description`, `price`, `active` |
 | `bookings` | `starts_at`, `ends_at`, `status`, `price_per_hour`, `total_price`, `verification_code` único |
 | `booking_services` | `quantity`, `unit_price` |
 
@@ -225,6 +227,7 @@ POST   /bookings                             sesión
 GET    /bookings                             sesión
 GET    /bookings/{id}                        sesión
 DELETE /bookings/{id}                        sesión
+PUT    /bookings/{id}/services               sesión
 GET    /bookings/{id}/qr                     sesión
 GET    /verifications/{code}
 
@@ -246,6 +249,9 @@ GET    /admin/bookings?page=1                admin
 - Toda reserva incluye además `space_name`, `branch_name` y `coworking_name`. El detalle añade `verification_url`.
 - `GET /bookings` devuelve todas las del usuario, las más recientes primero, sin paginar.
 - `DELETE /bookings/{id}` responde `200` con la reserva cancelada. Repetirlo da `409 ALREADY_CANCELLED`.
+- `services` es opcional al crear: `[{"service_id", "quantity"}]`, sin repetidos.
+- `PUT /bookings/{id}/services` recibe `{"services": [...]}` con la lista completa; `[]` los quita todos.
+- Toda reserva responde `services`: `[{"service_id", "name", "quantity", "unit_price"}]`.
 - El QR se puede obtener aunque la reserva esté cancelada.
 - La verificación responde `coworking_name`, `branch_name`, `space_name`, `starts_at`, `ends_at` y `status`.
 
@@ -263,7 +269,7 @@ Las rutas sin marca son públicas. Las respuestas usan JSON en `snake_case` y lo
 | `401` | Sin sesión o credenciales incorrectas | `UNAUTHORIZED`, `INVALID_CREDENTIALS` |
 | `403` | Sin permiso, reserva ajena o usuario bloqueado | `FORBIDDEN`, `USER_BLOCKED` |
 | `404` | No existe el recurso, la ruta o el método | `NOT_FOUND` |
-| `409` | Conflicto con el estado actual | `SLOT_TAKEN`, `CANCEL_TOO_LATE`, `ALREADY_CANCELLED`, `EMAIL_TAKEN` |
+| `409` | Conflicto con el estado actual | `SLOT_TAKEN`, `CANCEL_TOO_LATE`, `ALREADY_CANCELLED`, `CHANGE_TOO_LATE`, `EMAIL_TAKEN` |
 | `500` | Error interno | `INTERNAL_ERROR` |
 | `503` | La base de datos no responde (`/health`) | `DATABASE_UNAVAILABLE` |
 

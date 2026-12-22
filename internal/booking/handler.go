@@ -32,6 +32,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("GET /api/bookings/{id}", h.requireAuth(http.HandlerFunc(h.get)))
 	mux.Handle("DELETE /api/bookings/{id}", h.requireAuth(http.HandlerFunc(h.cancel)))
 	mux.Handle("GET /api/bookings/{id}/qr", h.requireAuth(http.HandlerFunc(h.qr)))
+	mux.Handle("PUT /api/bookings/{id}/services", h.requireAuth(http.HandlerFunc(h.changeServices)))
 }
 
 func (h *Handler) availability(w http.ResponseWriter, r *http.Request) {
@@ -101,6 +102,26 @@ func (h *Handler) cancel(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, booking)
 }
 
+func (h *Handler) changeServices(w http.ResponseWriter, r *http.Request) {
+	id, ok := httpx.PathID(w, r)
+	if !ok {
+		return
+	}
+	var request struct {
+		Services []ServiceRequest `json:"services"`
+	}
+	if !httpx.DecodeJSON(w, r, &request) {
+		return
+	}
+	user, _ := auth.UserFromContext(r.Context())
+	booking, err := h.service.ChangeServices(r.Context(), user, id, request.Services)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, booking)
+}
+
 func (h *Handler) qr(w http.ResponseWriter, r *http.Request) {
 	id, ok := httpx.PathID(w, r)
 	if !ok {
@@ -154,6 +175,10 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, ErrCancelTooLate):
 		httpx.Error(w, http.StatusConflict, "CANCEL_TOO_LATE",
 			"Bookings can be cancelled up to one minute before they start.")
+	case errors.Is(err, ErrServiceNotInBranch):
+		httpx.Error(w, http.StatusBadRequest, "SERVICE_NOT_IN_BRANCH", "The service is not available at this branch.")
+	case errors.Is(err, ErrChangeTooLate):
+		httpx.Error(w, http.StatusConflict, "CHANGE_TOO_LATE", "This booking can no longer be changed.")
 	default:
 		httpx.InternalError(w, err)
 	}

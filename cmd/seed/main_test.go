@@ -25,7 +25,7 @@ func TestSeedTwiceLeavesSameData(t *testing.T) {
 			}
 		}
 
-		for table, want := range map[string]int{"coworkings": 3, "branches": 6, "spaces": 18, "users": 5} {
+		for table, want := range map[string]int{"coworkings": 3, "branches": 6, "spaces": 18, "users": 5, "services": 24} {
 			var count, maxID int
 			if err := db.QueryRow("SELECT COUNT(*), MAX(id) FROM "+table).Scan(&count, &maxID); err != nil {
 				t.Fatal(err)

@@ -28,8 +28,8 @@ PostgreSQL queda disponible en `localhost:5433`.
 
 ## Datos de prueba
 
-`cmd/seed` **borra los datos** y carga 3 coworkings, 6 sedes, 18 espacios y
-5 usuarios, todos con la contraseña de `SEED_PASSWORD`:
+`cmd/seed` **borra los datos** y carga 3 coworkings, 6 sedes, 18 espacios,
+24 servicios y 5 usuarios, todos con la contraseña de `SEED_PASSWORD`:
 
 | Correo | Rol |
 |---|---|
@@ -49,7 +49,15 @@ docker compose run --rm --build seed     # PostgreSQL de Docker
 ```bash
 curl -X POST http://localhost:8080/api/bookings \
   -H "Authorization: Bearer <token>" \
-  -d '{"space_id":1,"date":"YYYY-MM-DD","start_hour":10,"hours":2}'
+  -d '{"space_id":1,"date":"YYYY-MM-DD","start_hour":10,"hours":2,"services":[{"service_id":1,"quantity":2}]}'
+```
+
+`services` es opcional. Para cambiarlos después se envía la lista completa; `[]` los quita todos:
+
+```bash
+curl -X PUT http://localhost:8080/api/bookings/1/services \
+  -H "Authorization: Bearer <token>" \
+  -d '{"services":[{"service_id":1,"quantity":3}]}'
 ```
 
 La fecha y la hora son las de la sede.
@@ -78,6 +86,7 @@ GET  /api/me                        (requiere Authorization: Bearer <token>)
 GET  /api/coworkings
 GET  /api/coworkings/{id}/branches
 GET  /api/branches/{id}/spaces
+GET  /api/branches/{id}/services
 GET  /api/spaces/{id}
 GET  /api/spaces/{id}/availability?date=YYYY-MM-DD
 POST /api/bookings                  (miembros, con token)
@@ -86,6 +95,7 @@ GET    /api/bookings/{id}           (con token, solo el dueño)
 DELETE /api/bookings/{id}           (con token, solo el dueño)
 GET    /api/bookings/{id}/qr        (con token, solo el dueño; imagen PNG)
 GET    /api/verifications/{code}
+PUT    /api/bookings/{id}/services  (con token, solo el dueño)
 ```
 
 ## Configuración

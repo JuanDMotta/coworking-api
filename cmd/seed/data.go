@@ -40,3 +40,15 @@ var spaces = []struct {
 	{"Meeting room", "meeting_room", "A room with a table and a screen.", 6, 1000},
 	{"Private office", "private_office", "A closed office for a small team.", 4, 1500},
 }
+
+// services son los servicios adicionales que ofrece cada sede.
+var services = []struct {
+	name        string
+	description string
+	price       int
+}{
+	{"Coffee", "A cup of freshly brewed coffee.", 200},
+	{"Projector", "A portable projector with an HDMI cable.", 1500},
+	{"Locker", "A locker for your belongings.", 500},
+	{"Parking", "A parking space for one car.", 800},
+}

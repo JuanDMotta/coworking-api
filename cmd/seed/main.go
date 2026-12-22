@@ -93,6 +93,14 @@ func seed(ctx context.Context, db *sql.DB, driver string, hasher auth.PasswordHa
 					return err
 				}
 			}
+
+			for _, service := range services {
+				_, err := tx.ExecContext(ctx, `INSERT INTO services (branch_id, name, description, price)
+					VALUES ($1, $2, $3, $4)`, branchID, service.name, service.description, service.price)
+				if err != nil {
+					return err
+				}
+			}
 		}
 	}
 
@@ -105,10 +113,11 @@ func seed(ctx context.Context, db *sql.DB, driver string, hasher auth.PasswordHa
 // clear vacía las tablas y reinicia los id, para que las pruebas encuentren
 // siempre los mismos.
 func clear(ctx context.Context, tx *sql.Tx, driver string) error {
-	queries := []string{"TRUNCATE bookings, users, spaces, branches, coworkings RESTART IDENTITY"}
+	queries := []string{"TRUNCATE booking_services, bookings, users, services, spaces, branches, coworkings RESTART IDENTITY"}
 	if driver == config.DriverSQLite {
 		// Primero las tablas que dependen de otras.
-		queries = []string{"DELETE FROM bookings", "DELETE FROM users", "DELETE FROM spaces", "DELETE FROM branches", "DELETE FROM coworkings"}
+		queries = []string{"DELETE FROM booking_services", "DELETE FROM bookings", "DELETE FROM users",
+			"DELETE FROM services", "DELETE FROM spaces", "DELETE FROM branches", "DELETE FROM coworkings"}
 	}
 
 	for _, query := range queries {

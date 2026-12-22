@@ -57,7 +57,7 @@ func TestSQLRepository(t *testing.T) {
 		repository := NewSQLRepository(db)
 
 		space, err := repository.FindSpace(ctx, 100)
-		if err != nil || space != (Space{300, "America/Mexico_City", 8, 20, "A", "Downtown", "First"}) {
+		if err != nil || space != (Space{10, 300, "America/Mexico_City", 8, 20, "A", "Downtown", "First"}) {
 			t.Fatalf("FindSpace() = %+v, %v", space, err)
 		}
 		if _, err := repository.FindSpace(ctx, 102); !errors.Is(err, ErrSpaceNotFound) {

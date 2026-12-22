@@ -32,13 +32,13 @@ func NewSQLRepository(db *sql.DB) *SQLRepository {
 func (r *SQLRepository) FindSpace(ctx context.Context, spaceID int64) (Space, error) {
 	var space Space
 	err := r.db.QueryRowContext(ctx, `SELECT s.price_per_hour, b.timezone, b.opening_hour, b.closing_hour,
-			s.name, b.name, c.name
+			s.name, b.name, c.name, b.id
 		FROM spaces s
 		JOIN branches b ON b.id = s.branch_id
 		JOIN coworkings c ON c.id = b.coworking_id
 		WHERE s.active AND s.id = $1`, spaceID).
 		Scan(&space.PricePerHour, &space.Timezone, &space.OpeningHour, &space.ClosingHour,
-			&space.Name, &space.BranchName, &space.CoworkingName)
+			&space.Name, &space.BranchName, &space.CoworkingName, &space.BranchID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Space{}, ErrSpaceNotFound
 	}
@@ -116,12 +116,15 @@ func (r *SQLRepository) insert(ctx context.Context, booking Booking) (int64, err
 	if err != nil {
 		return 0, err
 	}
+	if err := insertServices(ctx, tx, id, booking.Services); err != nil {
+		return 0, err
+	}
 	return id, tx.Commit()
 }
 
 // Una reserva se muestra aunque su espacio se haya desactivado después.
 const selectBookings = `SELECT k.id, k.space_id, k.user_id, k.starts_at, k.ends_at, k.status,
-		k.price_per_hour, k.total_price, k.verification_code, s.name, b.name, c.name, b.timezone
+		k.price_per_hour, k.total_price, k.verification_code, s.name, b.name, c.name, b.timezone, b.id
 	FROM bookings k
 	JOIN spaces s ON s.id = k.space_id
 	JOIN branches b ON b.id = s.branch_id
@@ -144,7 +147,12 @@ func (r *SQLRepository) ListByUser(ctx context.Context, userID int64) ([]Booking
 		}
 		bookings = append(bookings, booking)
 	}
-	return bookings, rows.Err()
+	// Al terminar el bucle las filas ya liberaron la conexión, necesaria para
+	// la consulta siguiente en SQLite.
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return bookings, r.attachServices(ctx, bookings, "WHERE k.user_id = $1", userID)
 }
 
 // Get busca una reserva por su id.
@@ -180,7 +188,12 @@ func (r *SQLRepository) getOne(ctx context.Context, query string, arg any) (Book
 	if errors.Is(err, sql.ErrNoRows) {
 		return Booking{}, ErrNotFound
 	}
-	return booking, err
+	if err != nil {
+		return Booking{}, err
+	}
+	bookings := []Booking{booking}
+	err = r.attachServices(ctx, bookings, "WHERE bs.booking_id = $1", booking.ID)
+	return bookings[0], err
 }
 
 // scanner lo cumplen *sql.Row y *sql.Rows.
@@ -193,7 +206,7 @@ func scanBooking(row scanner) (Booking, error) {
 	var startsAt, endsAt int64
 	err := row.Scan(&b.ID, &b.SpaceID, &b.UserID, &startsAt, &endsAt, &b.Status,
 		&b.PricePerHour, &b.TotalPrice, &b.VerificationCode,
-		&b.SpaceName, &b.BranchName, &b.CoworkingName, &b.Timezone)
+		&b.SpaceName, &b.BranchName, &b.CoworkingName, &b.Timezone, &b.BranchID)
 	b.StartsAt, b.EndsAt = time.Unix(startsAt, 0), time.Unix(endsAt, 0)
 	return b, err
 }

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"nidos/internal/addon"
 	"nidos/internal/auth"
 	"nidos/internal/booking"
 	"nidos/internal/coworking"
@@ -22,6 +23,8 @@ func newHandler(db *sql.DB, cfg config.Config) http.Handler {
 	coworkings := coworking.NewSQLRepository(db)
 	coworking.NewHandler(coworking.NewService(coworkings)).Register(mux)
 	space.NewHandler(space.NewService(space.NewSQLRepository(db), coworkings)).Register(mux)
+
+	addon.NewHandler(addon.NewService(addon.NewSQLRepository(db), coworkings)).Register(mux)
 
 	authService := auth.NewService(
 		auth.NewSQLRepository(db),

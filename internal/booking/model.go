@@ -13,6 +13,8 @@ var (
 	ErrNotFound            = errors.New("booking not found")
 	ErrAlreadyCancelled    = errors.New("booking already cancelled")
 	ErrCancelTooLate       = errors.New("too late to cancel")
+	ErrChangeTooLate       = errors.New("too late to change")
+	ErrServiceNotInBranch  = errors.New("service not in branch")
 	ErrOutsideOpeningHours = errors.New("outside opening hours")
 	ErrInPast              = errors.New("booking in the past")
 	ErrTooFar              = errors.New("booking too far ahead")
@@ -43,6 +45,9 @@ type Booking struct {
 	SpaceName     string `json:"space_name"`
 	BranchName    string `json:"branch_name"`
 	CoworkingName string `json:"coworking_name"`
+	// Services son los servicios adicionales pedidos.
+	Services []BookedService `json:"services"`
+	BranchID int64           `json:"-"`
 	// VerificationURL solo se envía en el detalle, a su dueño.
 	VerificationURL  string `json:"verification_url,omitempty"`
 	VerificationCode string `json:"-"`
@@ -62,6 +67,7 @@ type Verification struct {
 
 // Space reúne los datos de un espacio que se necesitan para reservarlo.
 type Space struct {
+	BranchID      int64
 	PricePerHour  int64
 	Timezone      string
 	OpeningHour   int
@@ -69,6 +75,29 @@ type Space struct {
 	Name          string
 	BranchName    string
 	CoworkingName string
+}
+
+// BookedService es un servicio de una reserva, con el precio por unidad que
+// tenía al añadirse.
+type BookedService struct {
+	ServiceID int64  `json:"service_id"`
+	Name      string `json:"name"`
+	Quantity  int    `json:"quantity"`
+	UnitPrice int64  `json:"unit_price"`
+}
+
+// ServiceInfo reúne los datos de un servicio que se necesitan para pedirlo.
+type ServiceInfo struct {
+	BranchID int64
+	Name     string
+	Price    int64
+	Active   bool
+}
+
+// ServiceRequest es un servicio pedido por el cliente.
+type ServiceRequest struct {
+	ServiceID int64 `json:"service_id"`
+	Quantity  int   `json:"quantity"`
 }
 
 // Period es un intervalo ocupado. El final no está incluido.
@@ -91,4 +120,6 @@ type Request struct {
 	// StartHour es un puntero para distinguir "no enviado" de la hora 0.
 	StartHour *int `json:"start_hour"`
 	Hours     int  `json:"hours"`
+	// Services es opcional.
+	Services []ServiceRequest `json:"services"`
 }

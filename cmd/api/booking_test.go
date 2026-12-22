@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image/png"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -140,4 +141,74 @@ func TestBookingFlow(t *testing.T) {
 	}
 	expect(t, send(handler, http.MethodPost, "/api/bookings", session.Token, body),
 		http.StatusForbidden, "FORBIDDEN")
+}
+
+func TestBookingServicesFlow(t *testing.T) {
+	db := dbtest.NewSQLite(t)
+	for _, query := range []string{
+		"INSERT INTO coworkings (name) VALUES ('Takuba Cafe')",
+		`INSERT INTO branches (coworking_id, name, address, timezone, opening_hour, closing_hour)
+			VALUES (1, 'Downtown', '100 Main St', 'America/Mexico_City', 8, 20),
+			       (1, 'North', '200 North Ave', 'America/Mexico_City', 8, 20)`,
+		`INSERT INTO spaces (branch_id, name, type, description, capacity, price_per_hour)
+			VALUES (1, 'Meeting room', 'meeting_room', 'A room.', 6, 1000)`,
+		`INSERT INTO services (branch_id, name, description, price)
+			VALUES (1, 'Coffee', 'A cup.', 200), (2, 'Parking', 'A spot.', 800)`,
+	} {
+		if _, err := db.Exec(query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	handler := newHandler(db, config.Config{
+		DBDriver:  config.DriverSQLite,
+		JWTSecret: "test-secret-with-at-least-32-chars",
+	})
+
+	response := send(handler, http.MethodPost, "/api/auth/register", "",
+		`{"name":"Ana","email":"ana@nidos.test","password":"password1"}`)
+	var session auth.Session
+	if err := json.Unmarshal(response.Body.Bytes(), &session); err != nil {
+		t.Fatal(err)
+	}
+
+	services := send(handler, http.MethodGet, "/api/branches/1/services", "", "")
+	expect(t, services, http.StatusOK, "")
+	if body := services.Body.String(); !strings.Contains(body, "Coffee") || strings.Contains(body, "Parking") {
+		t.Errorf("services = %s", body)
+	}
+	expect(t, send(handler, http.MethodGet, "/api/branches/99/services", "", ""), http.StatusNotFound, "NOT_FOUND")
+
+	location, err := time.LoadLocation("America/Mexico_City")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tomorrow := time.Now().In(location).AddDate(0, 0, 1).Format(time.DateOnly)
+	book := func(serviceID int) string {
+		return fmt.Sprintf(`{"space_id":1,"date":%q,"start_hour":10,"hours":1,"services":[{"service_id":%d,"quantity":3}]}`,
+			tomorrow, serviceID)
+	}
+
+	expect(t, send(handler, http.MethodPost, "/api/bookings", session.Token, book(2)),
+		http.StatusBadRequest, "SERVICE_NOT_IN_BRANCH")
+
+	// El total refleja los servicios al crear, cambiar y consultar.
+	total := func(response *httptest.ResponseRecorder, status int, want int64) {
+		t.Helper()
+		expect(t, response, status, "")
+		var got struct {
+			TotalPrice int64 `json:"total_price"`
+		}
+		if err := json.Unmarshal(response.Body.Bytes(), &got); err != nil || got.TotalPrice != want {
+			t.Errorf("total_price = %d, want %d (%v)", got.TotalPrice, want, err)
+		}
+	}
+	total(send(handler, http.MethodPost, "/api/bookings", session.Token, book(1)), http.StatusCreated, 1600)
+	total(send(handler, http.MethodPut, "/api/bookings/1/services", session.Token,
+		`{"services":[{"service_id":1,"quantity":5}]}`), http.StatusOK, 2000)
+	total(send(handler, http.MethodGet, "/api/bookings/1", session.Token, ""), http.StatusOK, 2000)
+
+	expect(t, send(handler, http.MethodPut, "/api/bookings/1/services", session.Token, `{}`),
+		http.StatusBadRequest, "INVALID_INPUT")
+	total(send(handler, http.MethodPut, "/api/bookings/1/services", session.Token, `{"services":[]}`),
+		http.StatusOK, 1000)
 }

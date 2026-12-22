@@ -34,6 +34,10 @@ type Repository interface {
 	GetByCode(ctx context.Context, code string) (Booking, error)
 	// Cancel cancela una reserva activa o devuelve ErrAlreadyCancelled.
 	Cancel(ctx context.Context, id int64) error
+	// FindService devuelve ErrInvalidInput si el servicio no existe.
+	FindService(ctx context.Context, id int64) (ServiceInfo, error)
+	// ReplaceServices cambia los servicios de una reserva activa.
+	ReplaceServices(ctx context.Context, bookingID int64, services []BookedService, total int64) error
 }
 
 // Service aplica las reglas de reserva.
@@ -78,6 +82,11 @@ func (s *Service) Create(ctx context.Context, user auth.User, request Request) (
 		return Booking{}, ErrOutsideOpeningHours
 	}
 
+	services, err := s.priceServices(ctx, space.BranchID, request.Services, nil)
+	if err != nil {
+		return Booking{}, err
+	}
+
 	return s.repository.Create(ctx, Booking{
 		SpaceID:      request.SpaceID,
 		UserID:       user.ID,
@@ -85,7 +94,9 @@ func (s *Service) Create(ctx context.Context, user auth.User, request Request) (
 		EndsAt:       atHour(day, end),
 		Status:       StatusActive,
 		PricePerHour: space.PricePerHour,
-		TotalPrice:   space.PricePerHour * int64(request.Hours),
+		TotalPrice:   totalPrice(space.PricePerHour, request.Hours, services),
+		Services:     services,
+		BranchID:     space.BranchID,
 
 		SpaceName:        space.Name,
 		BranchName:       space.BranchName,
