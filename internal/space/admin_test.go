@@ -21,7 +21,7 @@ func validInput() Input {
 }
 
 func TestAdminPermissions(t *testing.T) {
-	service := NewService(fakeRepository{spaces: []Space{{ID: 1, BranchID: 10}}}, fakeBranches{10: true})
+	service := NewService(fakeRepository{spaces: []Space{{ID: 1, BranchID: 10}}}, fakeBranches{10: true}, nil)
 	ctx := context.Background()
 
 	for name, test := range map[string]struct {
@@ -51,7 +51,7 @@ func TestAdminPermissions(t *testing.T) {
 }
 
 func TestAdminValidation(t *testing.T) {
-	service := NewService(fakeRepository{}, fakeBranches{10: true})
+	service := NewService(fakeRepository{}, fakeBranches{10: true}, nil)
 
 	created, err := service.Create(context.Background(), adminOf(1), 10, validInput())
 	if err != nil || created.Name != "Room" || created.BranchID != 10 {

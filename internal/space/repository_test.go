@@ -27,7 +27,7 @@ func TestSQLRepository(t *testing.T) {
 			}
 		}
 
-		want := Space{100, 10, "Hot desk", TypeDesk, "A desk.", 1, 300}
+		want := Space{100, 10, "Hot desk", TypeDesk, "A desk.", 1, 300, "", ""}
 
 		spaces, err := repository.ListActiveByBranch(ctx, 10)
 		if err != nil || len(spaces) != 1 || spaces[0] != want {

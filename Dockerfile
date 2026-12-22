@@ -8,7 +8,8 @@ RUN CGO_ENABLED=0 go build -o /out/ ./cmd/api ./cmd/seed
 
 # Imagen final: solo los binarios, sin usuario root.
 FROM alpine:3
-RUN adduser -D -H nidos
+# La carpeta de fotos debe pertenecer al usuario sin privilegios.
+RUN adduser -D -H nidos && mkdir -p /data/uploads && chown nidos /data/uploads
 COPY --from=build /out/ /usr/local/bin/
 USER nidos
 EXPOSE 8080

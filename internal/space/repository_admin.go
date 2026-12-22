@@ -20,6 +20,17 @@ func (r *SQLRepository) Update(ctx context.Context, space Space) error {
 		space.Name, space.Type, space.Description, space.Capacity, space.PricePerHour, space.ID)
 }
 
+// SwapImage cambia la foto solo si nadie la cambió desde que se leyó.
+func (r *SQLRepository) SwapImage(ctx context.Context, id int64, previous, name string) (bool, error) {
+	result, err := r.db.ExecContext(ctx, `UPDATE spaces SET image_file = $1
+		WHERE id = $2 AND active AND COALESCE(image_file, '') = $3`, name, id, previous)
+	if err != nil {
+		return false, err
+	}
+	updated, err := result.RowsAffected()
+	return updated == 1, err
+}
+
 // Deactivate marca el espacio como inactivo, sin borrarlo.
 func (r *SQLRepository) Deactivate(ctx context.Context, id int64) error {
 	return r.changeActive(ctx, "UPDATE spaces SET active = FALSE WHERE id = $1 AND active", id)

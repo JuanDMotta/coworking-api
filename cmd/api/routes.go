@@ -12,6 +12,7 @@ import (
 	"nidos/internal/health"
 	"nidos/internal/platform/config"
 	"nidos/internal/platform/httpx"
+	"nidos/internal/platform/storage"
 	"nidos/internal/space"
 )
 
@@ -31,7 +32,7 @@ func newHandler(db *sql.DB, cfg config.Config) http.Handler {
 	coworkings := coworking.NewSQLRepository(db)
 	coworking.NewHandler(coworking.NewService(coworkings)).Register(mux)
 
-	spaces := space.NewService(space.NewSQLRepository(db), coworkings)
+	spaces := space.NewService(space.NewSQLRepository(db), coworkings, storage.NewDisk(cfg.UploadsDir))
 	space.NewHandler(spaces, authHandler.RequireAuth).Register(mux)
 
 	addons := addon.NewService(addon.NewSQLRepository(db), coworkings)

@@ -49,10 +49,15 @@ func (f fakeRepository) Update(context.Context, Space) error { return nil }
 
 func (f fakeRepository) Deactivate(context.Context, int64) error { return nil }
 
+func (f fakeRepository) SwapImage(context.Context, int64, string, string) (bool, error) {
+	return true, nil
+}
+
 func TestListByBranch(t *testing.T) {
 	service := NewService(
 		fakeRepository{spaces: []Space{{ID: 1, BranchID: 10}}},
 		fakeBranches{10: true, 20: true},
+		nil,
 	)
 
 	tests := []struct {
@@ -80,7 +85,7 @@ func TestListByBranch(t *testing.T) {
 }
 
 func TestGetUnknownSpace(t *testing.T) {
-	service := NewService(fakeRepository{}, fakeBranches{})
+	service := NewService(fakeRepository{}, fakeBranches{}, nil)
 
 	if _, err := service.Get(context.Background(), 1); !errors.Is(err, ErrNotFound) {
 		t.Errorf("error = %v, want %v", err, ErrNotFound)

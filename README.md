@@ -62,6 +62,17 @@ curl -X PUT http://localhost:8080/api/bookings/1/services \
 
 La fecha y la hora son las de la sede.
 
+## Fotos
+
+```bash
+curl -X PUT http://localhost:8080/api/spaces/1/image \
+  -H "Authorization: Bearer <token de admin>" \
+  -F image=@photo.jpg
+```
+
+JPEG o PNG de hasta 2 MB y 4096x4096. Se vuelven a codificar para quitar metadatos, por lo que
+una foto que dependa de ellos para su orientación puede verse girada. El seed borra las fotos.
+
 ## Pruebas
 
 ```bash
@@ -88,6 +99,7 @@ GET  /api/coworkings/{id}/branches
 GET  /api/branches/{id}/spaces
 GET  /api/branches/{id}/services
 GET  /api/spaces/{id}
+GET  /api/spaces/{id}/image
 GET  /api/spaces/{id}/availability?date=YYYY-MM-DD
 POST /api/bookings                  (miembros, con token)
 GET    /api/bookings                (con token)
@@ -101,6 +113,7 @@ Solo admins, sobre su propio coworking:
 
 POST   /api/branches/{id}/spaces
 PUT    /api/spaces/{id}
+PUT    /api/spaces/{id}/image      (formulario con el campo image)
 DELETE /api/spaces/{id}
 POST   /api/branches/{id}/services
 PUT    /api/services/{id}
@@ -119,6 +132,7 @@ DELETE /api/admin/bookings/{id}
 | `DATABASE_URL` | | URL de PostgreSQL, obligatoria con `postgres` |
 | `CORS_ALLOWED_ORIGIN` | `http://localhost:5173` | Origen de la web |
 | `PUBLIC_WEB_URL` | `http://localhost:5173` | Dirección de la web en el enlace del QR |
+| `UPLOADS_DIR` | `uploads` | Carpeta de las fotos |
 | `JWT_SECRET` | | Secreto de los tokens, obligatorio para la API |
 | `SEED_PASSWORD` | | Contraseña de los usuarios de prueba |
 | `POSTGRES_PASSWORD` | | Contraseña de PostgreSQL en Docker Compose |

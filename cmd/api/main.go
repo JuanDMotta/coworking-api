@@ -16,6 +16,7 @@ import (
 
 	"nidos/internal/platform/config"
 	"nidos/internal/platform/database"
+	"nidos/internal/platform/storage"
 )
 
 func main() {
@@ -37,6 +38,11 @@ func run() error {
 
 	if err := cfg.ValidateJWTSecret(); err != nil {
 		return err
+	}
+
+	// Se comprueba al arrancar que la carpeta de fotos se puede crear.
+	if err := storage.NewDisk(cfg.UploadsDir).Ensure(); err != nil {
+		return fmt.Errorf("uploads folder: %w", err)
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

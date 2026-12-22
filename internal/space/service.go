@@ -11,6 +11,8 @@ type Repository interface {
 	// Update y Deactivate devuelven ErrNotFound si ya no está activo.
 	Update(ctx context.Context, space Space) error
 	Deactivate(ctx context.Context, id int64) error
+	// SwapImage cambia la foto solo si sigue siendo previous.
+	SwapImage(ctx context.Context, id int64, previous, name string) (bool, error)
 }
 
 // BranchChecker indica si una sede existe y a qué coworking pertenece.
@@ -23,11 +25,12 @@ type BranchChecker interface {
 type Service struct {
 	repository Repository
 	branches   BranchChecker
+	images     ImageStore
 }
 
 // NewService crea el service.
-func NewService(repository Repository, branches BranchChecker) *Service {
-	return &Service{repository: repository, branches: branches}
+func NewService(repository Repository, branches BranchChecker, images ImageStore) *Service {
+	return &Service{repository: repository, branches: branches, images: images}
 }
 
 // ListByBranch devuelve los espacios disponibles de una sede que exista.
@@ -39,10 +42,18 @@ func (s *Service) ListByBranch(ctx context.Context, branchID int64) ([]Space, er
 	if !exists {
 		return nil, ErrNotFound
 	}
-	return s.repository.ListActiveByBranch(ctx, branchID)
+	spaces, err := s.repository.ListActiveByBranch(ctx, branchID)
+	if err != nil {
+		return nil, err
+	}
+	for i := range spaces {
+		spaces[i] = withImageURL(spaces[i])
+	}
+	return spaces, nil
 }
 
 // Get devuelve un espacio disponible.
 func (s *Service) Get(ctx context.Context, id int64) (Space, error) {
-	return s.repository.GetActive(ctx, id)
+	space, err := s.repository.GetActive(ctx, id)
+	return withImageURL(space), err
 }

@@ -76,8 +76,8 @@ func (s *Service) Update(ctx context.Context, user auth.User, id int64, input In
 	if err != nil {
 		return Space{}, err
 	}
-	space.ID, space.BranchID = current.ID, current.BranchID
-	return space, s.repository.Update(ctx, space)
+	space.ID, space.BranchID, space.ImageFile = current.ID, current.BranchID, current.ImageFile
+	return withImageURL(space), s.repository.Update(ctx, space)
 }
 
 // Deactivate deja de ofrecer un espacio. Sus reservas se conservan.

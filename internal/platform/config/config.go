@@ -21,6 +21,8 @@ type Config struct {
 	CORSAllowedOrigin string
 	// PublicWebURL es la dirección de la web a la que apuntan los QR.
 	PublicWebURL string
+	// UploadsDir es la carpeta donde se guardan las fotos.
+	UploadsDir string
 	// JWTSecret solo lo necesita la API, y SeedPassword solo el seed.
 	JWTSecret    string
 	SeedPassword string
@@ -46,6 +48,7 @@ func Load() (Config, error) {
 		DatabaseURL:       os.Getenv("DATABASE_URL"),
 		CORSAllowedOrigin: getEnv("CORS_ALLOWED_ORIGIN", "http://localhost:5173"),
 		PublicWebURL:      getEnv("PUBLIC_WEB_URL", "http://localhost:5173"),
+		UploadsDir:        getEnv("UPLOADS_DIR", "uploads"),
 		JWTSecret:         os.Getenv("JWT_SECRET"),
 		SeedPassword:      os.Getenv("SEED_PASSWORD"),
 	}

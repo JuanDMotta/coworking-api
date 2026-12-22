@@ -22,6 +22,8 @@ func NewHandler(service *Service, requireAuth httpx.Middleware) *Handler {
 func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/branches/{id}/spaces", h.listByBranch)
 	mux.HandleFunc("GET /api/spaces/{id}", h.get)
+	mux.HandleFunc("GET /api/spaces/{id}/image", h.image)
+	mux.Handle("PUT /api/spaces/{id}/image", h.requireAuth(http.HandlerFunc(h.setImage)))
 	mux.Handle("POST /api/branches/{id}/spaces", h.requireAuth(http.HandlerFunc(h.create)))
 	mux.Handle("PUT /api/spaces/{id}", h.requireAuth(http.HandlerFunc(h.update)))
 	mux.Handle("DELETE /api/spaces/{id}", h.requireAuth(http.HandlerFunc(h.deactivate)))
@@ -63,6 +65,10 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 		httpx.Forbidden(w)
 	case errors.Is(err, ErrInvalidInput):
 		httpx.InvalidInput(w)
+	case errors.Is(err, ErrImageTooLarge):
+		httpx.Error(w, http.StatusRequestEntityTooLarge, "IMAGE_TOO_LARGE", "The image must be 2 MB or less.")
+	case errors.Is(err, ErrInvalidImage):
+		httpx.Error(w, http.StatusBadRequest, "INVALID_IMAGE", "Only JPEG and PNG images are allowed.")
 	default:
 		httpx.InternalError(w, err)
 	}

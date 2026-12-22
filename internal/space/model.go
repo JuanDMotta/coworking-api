@@ -5,9 +5,11 @@ import "errors"
 
 var (
 	// ErrNotFound indica que el espacio o la sede no existen.
-	ErrNotFound     = errors.New("space not found")
-	ErrForbidden    = errors.New("forbidden")
-	ErrInvalidInput = errors.New("invalid input")
+	ErrNotFound      = errors.New("space not found")
+	ErrForbidden     = errors.New("forbidden")
+	ErrInvalidInput  = errors.New("invalid input")
+	ErrImageTooLarge = errors.New("image too large")
+	ErrInvalidImage  = errors.New("invalid image")
 )
 
 // Type es la clase de espacio.
@@ -29,4 +31,7 @@ type Space struct {
 	Capacity    int    `json:"capacity"`
 	// PricePerHour está en centavos de dólar.
 	PricePerHour int64 `json:"price_per_hour"`
+	// ImageURL solo tiene valor si el espacio tiene foto.
+	ImageURL  string `json:"image_url,omitempty"`
+	ImageFile string `json:"-"`
 }

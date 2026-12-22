@@ -10,7 +10,7 @@ import (
 // clearEnv deja vacías las variables de configuración durante la prueba.
 func clearEnv(t *testing.T) {
 	t.Helper()
-	for _, key := range []string{"HTTP_PORT", "DB_DRIVER", "SQLITE_PATH", "DATABASE_URL", "CORS_ALLOWED_ORIGIN", "JWT_SECRET", "SEED_PASSWORD", "PUBLIC_WEB_URL"} {
+	for _, key := range []string{"HTTP_PORT", "DB_DRIVER", "SQLITE_PATH", "DATABASE_URL", "CORS_ALLOWED_ORIGIN", "JWT_SECRET", "SEED_PASSWORD", "PUBLIC_WEB_URL", "UPLOADS_DIR"} {
 		t.Setenv(key, "")
 	}
 }
@@ -29,6 +29,7 @@ func TestLoadDefaults(t *testing.T) {
 		SQLitePath:        "nidos.db",
 		CORSAllowedOrigin: "http://localhost:5173",
 		PublicWebURL:      "http://localhost:5173",
+		UploadsDir:        "uploads",
 	}
 	if got != want {
 		t.Errorf("Load() = %+v, want %+v", got, want)

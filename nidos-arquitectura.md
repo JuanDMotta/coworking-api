@@ -120,6 +120,7 @@ backend/
           postgres/
           sqlite/
       httpx/
+      storage/
     health/
     auth/
     coworking/
@@ -144,6 +145,7 @@ backend/
 | `model` | Definir estructuras y errores del dominio | Depender de otras capas |
 | `platform/config` | Leer y validar las variables de entorno | Tener lógica de negocio |
 | `platform/database` | Abrir la conexión y aplicar migraciones | Conocer las funcionalidades |
+| `platform/storage` | Guardar y leer archivos en disco | Conocer las funcionalidades |
 | `platform/httpx` | Respuestas JSON, errores y middleware genérico (logs, recuperación, CORS) | Tener reglas de negocio |
 | `auth` (middleware) | Verificar el token y consultar `status`, rol y coworking del usuario en cada petición | Confiar solo en los datos del token |
 | `cmd/api/main.go` | Crear las piezas y conectarlas | Tener lógica |
@@ -176,7 +178,7 @@ users (admin) N-1 coworkings
 | `users` | `name`, `email` único en minúsculas, `password_hash`, `role` (`member`, `admin`), `status`, `coworking_id` (solo admins) |
 | `coworkings` | `name` |
 | `branches` | `name`, `address`, `timezone`, `opening_hour`, `closing_hour` |
-| `spaces` | `name`, `type` (`desk`, `meeting_room`, `private_office`), `description`, `capacity`, `price_per_hour`, `active` |
+| `spaces` | `name`, `type` (`desk`, `meeting_room`, `private_office`), `description`, `capacity`, `price_per_hour`, `active`, `image_file` |
 | `services` | `name`, `description`, `price`, `active` |
 | `bookings` | `starts_at`, `ends_at`, `status`, `price_per_hour`, `total_price`, `verification_code` único, `cancelled_by` |
 | `booking_services` | `quantity`, `unit_price` |
@@ -275,10 +277,11 @@ Las rutas sin marca son públicas. Las respuestas usan JSON en `snake_case` y lo
 
 | HTTP | Cuándo | `code` |
 |---|---|---|
-| `400` | Datos inválidos, incluido un servicio de otra sede | `INVALID_INPUT`, `SERVICE_NOT_IN_BRANCH`, `OUTSIDE_OPENING_HOURS`, `BOOKING_IN_PAST`, `BOOKING_TOO_FAR` |
+| `400` | Datos inválidos, incluido un servicio de otra sede | `INVALID_INPUT`, `SERVICE_NOT_IN_BRANCH`, `OUTSIDE_OPENING_HOURS`, `BOOKING_IN_PAST`, `BOOKING_TOO_FAR`, `INVALID_IMAGE` |
 | `401` | Sin sesión o credenciales incorrectas | `UNAUTHORIZED`, `INVALID_CREDENTIALS` |
 | `403` | Sin permiso, reserva ajena o usuario bloqueado | `FORBIDDEN`, `USER_BLOCKED` |
 | `404` | No existe el recurso, la ruta o el método | `NOT_FOUND` |
+| `413` | Imagen demasiado grande | `IMAGE_TOO_LARGE` |
 | `409` | Conflicto con el estado actual | `SLOT_TAKEN`, `CANCEL_TOO_LATE`, `ALREADY_CANCELLED`, `CHANGE_TOO_LATE`, `BOOKING_ENDED`, `EMAIL_TAKEN` |
 | `500` | Error interno | `INTERNAL_ERROR` |
 | `503` | La base de datos no responde (`/health`) | `DATABASE_UNAVAILABLE` |
@@ -287,7 +290,11 @@ Las rutas sin marca son públicas. Las respuestas usan JSON en `snake_case` y lo
 
 - QR: imagen PNG. Se pide con el token.
 - `PUBLIC_WEB_URL` define la dirección del enlace; por defecto es `http://localhost:5173`. Para escanearlo desde un teléfono no puede ser `localhost`.
-- Imágenes: JPEG o PNG de hasta 2 MB, guardadas en una carpeta montada como volumen de Docker.
+- Imágenes: JPEG o PNG de hasta 2 MB y 4096x4096, guardadas en `UPLOADS_DIR` (`uploads` por defecto; en Docker, un volumen) con nombre aleatorio.
+- Se suben como `multipart/form-data`, campo `image`. El tipo se comprueba leyendo el archivo.
+- Se vuelven a codificar para quitar metadatos como la ubicación; también se pierde la orientación guardada en ellos.
+- `PUT` responde `200` con el espacio. Un espacio con foto incluye `image_url`, que cambia al reemplazarla. No hay ruta para quitarla.
+- El seed borra las fotos.
 
 ## 7. Plan de iteraciones
 

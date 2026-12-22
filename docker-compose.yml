@@ -11,6 +11,9 @@ services:
       CORS_ALLOWED_ORIGIN: ${CORS_ALLOWED_ORIGIN:-http://localhost:5173}
       JWT_SECRET: ${JWT_SECRET:?define JWT_SECRET in .env}
       PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-http://localhost:5173}
+      UPLOADS_DIR: /data/uploads
+    volumes:
+      - uploads-data:/data/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -24,7 +27,10 @@ services:
     environment:
       DB_DRIVER: postgres
       SEED_PASSWORD: ${SEED_PASSWORD:-}
+      UPLOADS_DIR: /data/uploads
       DATABASE_URL: postgres://nidos:${POSTGRES_PASSWORD}@db:5432/nidos?sslmode=disable
+    volumes:
+      - uploads-data:/data/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -49,3 +55,4 @@ services:
 
 volumes:
   db-data:
+  uploads-data:

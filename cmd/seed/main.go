@@ -12,6 +12,7 @@ import (
 	"nidos/internal/auth"
 	"nidos/internal/platform/config"
 	"nidos/internal/platform/database"
+	"nidos/internal/platform/storage"
 )
 
 func main() {
@@ -48,7 +49,11 @@ func run() error {
 		return err
 	}
 	hasher := auth.PasswordHasher{Iterations: auth.DefaultIterations}
-	return seed(ctx, db, cfg.DBDriver, hasher, cfg.SeedPassword)
+	if err := seed(ctx, db, cfg.DBDriver, hasher, cfg.SeedPassword); err != nil {
+		return err
+	}
+	// Las fotos se borran solo si los datos se reemplazaron bien.
+	return storage.NewDisk(cfg.UploadsDir).Clear()
 }
 
 // seed reemplaza todos los datos en una sola transacción: o se cargan

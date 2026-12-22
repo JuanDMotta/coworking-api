@@ -6,8 +6,8 @@ import (
 	"errors"
 )
 
-const selectSpaces = `SELECT id, branch_id, name, type, description, capacity, price_per_hour
-	FROM spaces WHERE active`
+const selectSpaces = `SELECT id, branch_id, name, type, description, capacity, price_per_hour,
+	COALESCE(image_file, '') FROM spaces WHERE active`
 
 // SQLRepository lee espacios en SQLite o PostgreSQL.
 type SQLRepository struct {
@@ -54,6 +54,6 @@ type scanner interface {
 
 func scanSpace(row scanner) (Space, error) {
 	var s Space
-	err := row.Scan(&s.ID, &s.BranchID, &s.Name, &s.Type, &s.Description, &s.Capacity, &s.PricePerHour)
+	err := row.Scan(&s.ID, &s.BranchID, &s.Name, &s.Type, &s.Description, &s.Capacity, &s.PricePerHour, &s.ImageFile)
 	return s, err
 }
