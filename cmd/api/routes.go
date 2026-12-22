@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"nidos/internal/auth"
+	"nidos/internal/booking"
 	"nidos/internal/coworking"
 	"nidos/internal/health"
 	"nidos/internal/platform/config"
@@ -27,7 +28,11 @@ func newHandler(db *sql.DB, cfg config.Config) http.Handler {
 		auth.PasswordHasher{Iterations: auth.DefaultIterations},
 		auth.NewTokens(cfg.JWTSecret, time.Now),
 	)
-	auth.NewHandler(authService).Register(mux)
+	authHandler := auth.NewHandler(authService)
+	authHandler.Register(mux)
+
+	bookingService := booking.NewService(booking.NewSQLRepository(db), time.Now)
+	booking.NewHandler(bookingService, authHandler.RequireAuth).Register(mux)
 
 	mux.HandleFunc("/", httpx.NotFound)
 

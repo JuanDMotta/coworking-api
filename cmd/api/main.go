@@ -11,6 +11,8 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+	// Las zonas horarias van en el binario: la imagen de Docker no las trae.
+	_ "time/tzdata"
 
 	"nidos/internal/platform/config"
 	"nidos/internal/platform/database"

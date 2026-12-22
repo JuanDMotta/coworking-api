@@ -44,6 +44,16 @@ go run ./cmd/seed                        # SQLite local
 docker compose run --rm --build seed     # PostgreSQL de Docker
 ```
 
+## Reservar
+
+```bash
+curl -X POST http://localhost:8080/api/bookings \
+  -H "Authorization: Bearer <token>" \
+  -d '{"space_id":1,"date":"YYYY-MM-DD","start_hour":10,"hours":2}'
+```
+
+La fecha y la hora son las de la sede.
+
 ## Pruebas
 
 ```bash
@@ -69,6 +79,8 @@ GET  /api/coworkings
 GET  /api/coworkings/{id}/branches
 GET  /api/branches/{id}/spaces
 GET  /api/spaces/{id}
+GET  /api/spaces/{id}/availability?date=YYYY-MM-DD
+POST /api/bookings                  (miembros, con token)
 ```
 
 ## Configuración

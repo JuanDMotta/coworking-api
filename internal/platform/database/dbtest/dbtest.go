@@ -54,6 +54,11 @@ func newPostgres(t *testing.T, rawURL string) *sql.DB {
 	}
 	t.Cleanup(func() { admin.Close() })
 
+	// La extensión vive en public: así no se borra con el esquema de una prueba.
+	// Si otra prueba la crea a la vez puede fallar aquí; la migración lo
+	// vuelve a intentar y ya la encontrará.
+	_, _ = admin.Exec("CREATE EXTENSION IF NOT EXISTS btree_gist WITH SCHEMA public")
+
 	schema := fmt.Sprintf("test_%d", time.Now().UnixNano())
 	if _, err := admin.Exec("CREATE SCHEMA " + schema); err != nil {
 		t.Fatal(err)

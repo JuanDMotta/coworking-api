@@ -19,7 +19,10 @@ Además: `member@nidos.test` (activo) y `blocked@nidos.test` (bloqueado). La con
 **Reglas de reserva**
 
 - Las reservas empiezan en hora exacta y duran de 1 a 8 horas completas.
-- No se puede reservar en el pasado.
+- No se puede reservar en el pasado ni la hora en curso.
+- Se puede reservar hasta el día hoy + 30, en la zona de la sede.
+- Solo los miembros reservan.
+- Un miembro puede tener reservas a la misma hora en espacios distintos.
 - La reserva debe quedar dentro del horario de atención de la sede.
 - No puede haber dos reservas activas del mismo espacio a la misma hora.
 - Un miembro solo puede ver y cancelar sus propias reservas. Una reserva ajena responde `403`.
@@ -190,7 +193,7 @@ users (admin) N-1 coworkings
 Verificar e insertar en una transacción no basta con el aislamiento por defecto: dos peticiones simultáneas pueden pasar ambas. La protección es una restricción de exclusión:
 
 ```sql
-CREATE EXTENSION IF NOT EXISTS btree_gist;
+CREATE EXTENSION IF NOT EXISTS btree_gist WITH SCHEMA public;
 
 ALTER TABLE bookings ADD CONSTRAINT bookings_no_overlap
   EXCLUDE USING gist (
@@ -199,7 +202,7 @@ ALTER TABLE bookings ADD CONSTRAINT bookings_no_overlap
   ) WHERE (status = 'active');
 ```
 
-El `repository` traduce la violación (SQLSTATE `23P01`) al error de horario ocupado, que responde `409`.
+El `repository` traduce la violación (SQLSTATE `23P01`) al error de horario ocupado, que responde `409`. Ante un bloqueo mutuo (`40P01`) entre inserciones simultáneas, reintenta.
 
 ## 6. API (prefijo `/api`)
 
@@ -235,6 +238,12 @@ DELETE /services/{id}                        admin
 GET    /admin/bookings?page=1                admin
 ```
 
+**Reservas**
+
+- `POST /bookings` recibe `{"space_id", "date", "start_hour", "hours"}`, con fecha y hora de la sede.
+- La reserva responde `id`, `space_id`, `starts_at`, `ends_at` (ISO 8601 con el desfase de la sede), `status`, `price_per_hour` y `total_price`.
+- La disponibilidad devuelve todas las horas de atención: `[{"hour": 8, "available": true}]`.
+
 Las rutas sin marca son públicas. Las respuestas usan JSON en `snake_case` y los listados son arreglos. El listado del admin muestra 20 reservas por página.
 
 **Formato de error**
@@ -245,7 +254,7 @@ Las rutas sin marca son públicas. Las respuestas usan JSON en `snake_case` y lo
 
 | HTTP | Cuándo | `code` |
 |---|---|---|
-| `400` | Datos inválidos, incluido un servicio de otra sede | `INVALID_INPUT`, `SERVICE_NOT_IN_BRANCH`, `OUTSIDE_OPENING_HOURS` |
+| `400` | Datos inválidos, incluido un servicio de otra sede | `INVALID_INPUT`, `SERVICE_NOT_IN_BRANCH`, `OUTSIDE_OPENING_HOURS`, `BOOKING_IN_PAST`, `BOOKING_TOO_FAR` |
 | `401` | Sin sesión o credenciales incorrectas | `UNAUTHORIZED`, `INVALID_CREDENTIALS` |
 | `403` | Sin permiso, reserva ajena o usuario bloqueado | `FORBIDDEN`, `USER_BLOCKED` |
 | `404` | No existe el recurso, la ruta o el método | `NOT_FOUND` |
