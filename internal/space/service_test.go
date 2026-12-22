@@ -31,9 +31,23 @@ func (f fakeRepository) GetActive(_ context.Context, id int64) (Space, error) {
 // fakeBranches contiene los id de las sedes que existen.
 type fakeBranches map[int64]bool
 
+// Todas las sedes falsas son del coworking 1.
+func (f fakeBranches) BranchOwner(_ context.Context, id int64) (int64, bool, error) {
+	return 1, f[id], nil
+}
+
 func (f fakeBranches) BranchExists(_ context.Context, id int64) (bool, error) {
 	return f[id], nil
 }
+
+func (f fakeRepository) Create(_ context.Context, space Space) (Space, error) {
+	space.ID = 50
+	return space, nil
+}
+
+func (f fakeRepository) Update(context.Context, Space) error { return nil }
+
+func (f fakeRepository) Deactivate(context.Context, int64) error { return nil }
 
 func TestListByBranch(t *testing.T) {
 	service := NewService(

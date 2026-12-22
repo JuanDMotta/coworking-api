@@ -9,18 +9,22 @@ import (
 
 // Handler atiende las rutas de espacios.
 type Handler struct {
-	service *Service
+	service     *Service
+	requireAuth httpx.Middleware
 }
 
 // NewHandler crea el handler.
-func NewHandler(service *Service) *Handler {
-	return &Handler{service: service}
+func NewHandler(service *Service, requireAuth httpx.Middleware) *Handler {
+	return &Handler{service: service, requireAuth: requireAuth}
 }
 
 // Register añade las rutas al router.
 func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/branches/{id}/spaces", h.listByBranch)
 	mux.HandleFunc("GET /api/spaces/{id}", h.get)
+	mux.Handle("POST /api/branches/{id}/spaces", h.requireAuth(http.HandlerFunc(h.create)))
+	mux.Handle("PUT /api/spaces/{id}", h.requireAuth(http.HandlerFunc(h.update)))
+	mux.Handle("DELETE /api/spaces/{id}", h.requireAuth(http.HandlerFunc(h.deactivate)))
 }
 
 func (h *Handler) listByBranch(w http.ResponseWriter, r *http.Request) {
@@ -43,12 +47,23 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 
 // respond traduce el resultado del service a una respuesta HTTP.
 func respond(w http.ResponseWriter, r *http.Request, body any, err error) {
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, body)
+}
+
+// writeError traduce los errores del dominio a respuestas HTTP.
+func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, ErrNotFound):
 		httpx.NotFound(w, r)
-	case err != nil:
-		httpx.InternalError(w, err)
+	case errors.Is(err, ErrForbidden):
+		httpx.Forbidden(w)
+	case errors.Is(err, ErrInvalidInput):
+		httpx.InvalidInput(w)
 	default:
-		httpx.JSON(w, http.StatusOK, body)
+		httpx.InternalError(w, err)
 	}
 }

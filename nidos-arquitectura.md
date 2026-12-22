@@ -46,7 +46,8 @@ Además: `member@nidos.test` (activo) y `blocked@nidos.test` (bloqueado). La con
 - Cada sede tiene una zona horaria (nombre IANA). Las horas y las fechas se interpretan en esa zona.
 - Cada sede define su hora de apertura y de cierre, en horas exactas e iguales todos los días. En los datos de prueba: 08:00 a 20:00.
 - Cada admin gestiona únicamente su coworking.
-- Borrar un espacio o un servicio lo desactiva: deja de ofrecerse y las reservas existentes se conservan.
+- Borrar un espacio o un servicio lo desactiva: deja de ofrecerse y las reservas existentes se conservan. No se puede reactivar.
+- El admin puede cancelar las reservas de su coworking mientras no hayan terminado, incluso en curso. La reserva guarda quién canceló (`cancelled_by`: `member` o `admin`).
 
 **Reglas de acceso**
 
@@ -177,7 +178,7 @@ users (admin) N-1 coworkings
 | `branches` | `name`, `address`, `timezone`, `opening_hour`, `closing_hour` |
 | `spaces` | `name`, `type` (`desk`, `meeting_room`, `private_office`), `description`, `capacity`, `price_per_hour`, `active` |
 | `services` | `name`, `description`, `price`, `active` |
-| `bookings` | `starts_at`, `ends_at`, `status`, `price_per_hour`, `total_price`, `verification_code` único |
+| `bookings` | `starts_at`, `ends_at`, `status`, `price_per_hour`, `total_price`, `verification_code` único, `cancelled_by` |
 | `booking_services` | `quantity`, `unit_price` |
 
 - `DB_DRIVER` elige `postgres` o `sqlite`.
@@ -239,6 +240,7 @@ POST   /branches/{id}/services               admin
 PUT    /services/{id}                        admin
 DELETE /services/{id}                        admin
 GET    /admin/bookings?page=1                admin
+DELETE /admin/bookings/{id}                  admin
 ```
 
 **Reservas**
@@ -257,6 +259,14 @@ GET    /admin/bookings?page=1                admin
 
 Las rutas sin marca son públicas. Las respuestas usan JSON en `snake_case` y los listados son arreglos. El listado del admin muestra 20 reservas por página.
 
+**Administración**
+
+- Crear responde `201` y editar `200`, con el objeto. Desactivar responde `204`.
+- `PUT` reemplaza el recurso. Espacio: `name`, `type`, `description`, `capacity`, `price_per_hour`. Servicio: `name`, `description`, `price`. Si falta alguno, `400`.
+- Límites: nombre de 1 a 50 caracteres, descripción de 1 a 500, capacidad de 1 a 100, precio de 0 a 100000 centavos.
+- Un miembro, o un admin de otro coworking, recibe `403`. Un recurso inexistente o desactivado, `404`.
+- `GET /admin/bookings` responde `{"items", "page", "page_size": 20, "total"}`, por inicio descendente. Es el único listado que no es un arreglo. Cada reserva añade `member_name` y `member_email`.
+
 **Formato de error**
 
 ```json
@@ -269,7 +279,7 @@ Las rutas sin marca son públicas. Las respuestas usan JSON en `snake_case` y lo
 | `401` | Sin sesión o credenciales incorrectas | `UNAUTHORIZED`, `INVALID_CREDENTIALS` |
 | `403` | Sin permiso, reserva ajena o usuario bloqueado | `FORBIDDEN`, `USER_BLOCKED` |
 | `404` | No existe el recurso, la ruta o el método | `NOT_FOUND` |
-| `409` | Conflicto con el estado actual | `SLOT_TAKEN`, `CANCEL_TOO_LATE`, `ALREADY_CANCELLED`, `CHANGE_TOO_LATE`, `EMAIL_TAKEN` |
+| `409` | Conflicto con el estado actual | `SLOT_TAKEN`, `CANCEL_TOO_LATE`, `ALREADY_CANCELLED`, `CHANGE_TOO_LATE`, `BOOKING_ENDED`, `EMAIL_TAKEN` |
 | `500` | Error interno | `INTERNAL_ERROR` |
 | `503` | La base de datos no responde (`/health`) | `DATABASE_UNAVAILABLE` |
 

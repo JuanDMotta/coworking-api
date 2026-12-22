@@ -33,6 +33,7 @@ func (f *fakeRepository) ListBusy(context.Context, int64, time.Time, time.Time) 
 
 func (f *fakeRepository) Create(_ context.Context, booking Booking) (Booking, error) {
 	booking.ID = int64(len(f.bookings) + 1)
+	booking.CoworkingID = 1
 	f.bookings = append(f.bookings, booking)
 	return booking, nil
 }
@@ -67,10 +68,21 @@ func (f *fakeRepository) GetByCode(_ context.Context, code string) (Booking, err
 	return Booking{}, ErrNotFound
 }
 
-func (f *fakeRepository) Cancel(_ context.Context, id int64) error {
+func (f *fakeRepository) ListByCoworking(_ context.Context, coworkingID int64, limit, offset int) ([]Booking, int, error) {
+	all := []Booking{}
+	for _, b := range f.bookings {
+		if b.CoworkingID == coworkingID {
+			all = append(all, b)
+		}
+	}
+	start, end := min(offset, len(all)), min(offset+limit, len(all))
+	return all[start:end], len(all), nil
+}
+
+func (f *fakeRepository) Cancel(_ context.Context, id int64, cancelledBy auth.Role) error {
 	for i := range f.bookings {
 		if f.bookings[i].ID == id && f.bookings[i].Status == StatusActive {
-			f.bookings[i].Status = StatusCancelled
+			f.bookings[i].Status, f.bookings[i].CancelledBy = StatusCancelled, cancelledBy
 			return nil
 		}
 	}

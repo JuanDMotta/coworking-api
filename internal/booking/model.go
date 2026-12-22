@@ -4,6 +4,8 @@ package booking
 import (
 	"errors"
 	"time"
+
+	"nidos/internal/auth"
 )
 
 var (
@@ -14,6 +16,7 @@ var (
 	ErrAlreadyCancelled    = errors.New("booking already cancelled")
 	ErrCancelTooLate       = errors.New("too late to cancel")
 	ErrChangeTooLate       = errors.New("too late to change")
+	ErrBookingEnded        = errors.New("booking ended")
 	ErrServiceNotInBranch  = errors.New("service not in branch")
 	ErrOutsideOpeningHours = errors.New("outside opening hours")
 	ErrInPast              = errors.New("booking in the past")
@@ -48,6 +51,11 @@ type Booking struct {
 	// Services son los servicios adicionales pedidos.
 	Services []BookedService `json:"services"`
 	BranchID int64           `json:"-"`
+	// CancelledBy es "member" o "admin", y solo tiene valor en las canceladas.
+	CancelledBy auth.Role `json:"cancelled_by,omitempty"`
+	CoworkingID int64     `json:"-"`
+	MemberName  string    `json:"-"`
+	MemberEmail string    `json:"-"`
 	// VerificationURL solo se envía en el detalle, a su dueño.
 	VerificationURL  string `json:"verification_url,omitempty"`
 	VerificationCode string `json:"-"`

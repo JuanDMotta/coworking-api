@@ -3,8 +3,12 @@ package space
 
 import "errors"
 
-// ErrNotFound indica que el espacio o la sede no existen.
-var ErrNotFound = errors.New("space not found")
+var (
+	// ErrNotFound indica que el espacio o la sede no existen.
+	ErrNotFound     = errors.New("space not found")
+	ErrForbidden    = errors.New("forbidden")
+	ErrInvalidInput = errors.New("invalid input")
+)
 
 // Type es la clase de espacio.
 type Type string

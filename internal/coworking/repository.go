@@ -3,6 +3,7 @@ package coworking
 import (
 	"context"
 	"database/sql"
+	"errors"
 )
 
 // SQLRepository lee coworkings y sedes en SQLite o PostgreSQL.
@@ -47,6 +48,16 @@ func (r *SQLRepository) BranchExists(ctx context.Context, id int64) (bool, error
 	var exists bool
 	err := r.db.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM branches WHERE id = $1)", id).Scan(&exists)
 	return exists, err
+}
+
+// BranchOwner devuelve el coworking de una sede y si la sede existe.
+func (r *SQLRepository) BranchOwner(ctx context.Context, id int64) (int64, bool, error) {
+	var coworkingID int64
+	err := r.db.QueryRowContext(ctx, "SELECT coworking_id FROM branches WHERE id = $1", id).Scan(&coworkingID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, false, nil
+	}
+	return coworkingID, err == nil, err
 }
 
 // ListBranches devuelve las sedes de un coworking ordenadas por id.

@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
+
+	"nidos/internal/auth"
 )
 
 // Códigos de error de PostgreSQL (SQLSTATE).
@@ -124,16 +126,27 @@ func (r *SQLRepository) insert(ctx context.Context, booking Booking) (int64, err
 
 // Una reserva se muestra aunque su espacio se haya desactivado después.
 const selectBookings = `SELECT k.id, k.space_id, k.user_id, k.starts_at, k.ends_at, k.status,
-		k.price_per_hour, k.total_price, k.verification_code, s.name, b.name, c.name, b.timezone, b.id
+		k.price_per_hour, k.total_price, k.verification_code, s.name, b.name, c.name, b.timezone, b.id,
+		c.id, u.name, u.email, COALESCE(k.cancelled_by, '')
 	FROM bookings k
+	JOIN users u ON u.id = k.user_id
 	JOIN spaces s ON s.id = k.space_id
 	JOIN branches b ON b.id = s.branch_id
 	JOIN coworkings c ON c.id = b.coworking_id`
 
 // ListByUser devuelve las reservas de un usuario, las más recientes primero.
 func (r *SQLRepository) ListByUser(ctx context.Context, userID int64) ([]Booking, error) {
-	rows, err := r.db.QueryContext(ctx,
-		selectBookings+" WHERE k.user_id = $1 ORDER BY k.starts_at DESC, k.id DESC", userID)
+	bookings, err := r.list(ctx, selectBookings+" WHERE k.user_id = $1 ORDER BY k.starts_at DESC, k.id DESC", userID)
+	if err != nil {
+		return nil, err
+	}
+	return bookings, r.attachServices(ctx, bookings, "WHERE k.user_id = $1", userID)
+}
+
+// list lee las reservas de una consulta, sin sus servicios. Al terminar, las
+// filas ya liberaron la conexión, que SQLite necesita para la consulta siguiente.
+func (r *SQLRepository) list(ctx context.Context, query string, args ...any) ([]Booking, error) {
+	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -147,12 +160,7 @@ func (r *SQLRepository) ListByUser(ctx context.Context, userID int64) ([]Booking
 		}
 		bookings = append(bookings, booking)
 	}
-	// Al terminar el bucle las filas ya liberaron la conexión, necesaria para
-	// la consulta siguiente en SQLite.
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return bookings, r.attachServices(ctx, bookings, "WHERE k.user_id = $1", userID)
+	return bookings, rows.Err()
 }
 
 // Get busca una reserva por su id.
@@ -166,10 +174,11 @@ func (r *SQLRepository) GetByCode(ctx context.Context, code string) (Booking, er
 }
 
 // Cancel marca la reserva como cancelada, sin borrarla.
-func (r *SQLRepository) Cancel(ctx context.Context, id int64) error {
+func (r *SQLRepository) Cancel(ctx context.Context, id int64, cancelledBy auth.Role) error {
 	// La condición sobre el estado evita cancelar dos veces a la vez.
 	result, err := r.db.ExecContext(ctx,
-		"UPDATE bookings SET status = 'cancelled' WHERE id = $1 AND status = 'active'", id)
+		"UPDATE bookings SET status = 'cancelled', cancelled_by = $1 WHERE id = $2 AND status = 'active'",
+		cancelledBy, id)
 	if err != nil {
 		return err
 	}
@@ -206,7 +215,8 @@ func scanBooking(row scanner) (Booking, error) {
 	var startsAt, endsAt int64
 	err := row.Scan(&b.ID, &b.SpaceID, &b.UserID, &startsAt, &endsAt, &b.Status,
 		&b.PricePerHour, &b.TotalPrice, &b.VerificationCode,
-		&b.SpaceName, &b.BranchName, &b.CoworkingName, &b.Timezone, &b.BranchID)
+		&b.SpaceName, &b.BranchName, &b.CoworkingName, &b.Timezone, &b.BranchID,
+		&b.CoworkingID, &b.MemberName, &b.MemberEmail, &b.CancelledBy)
 	b.StartsAt, b.EndsAt = time.Unix(startsAt, 0), time.Unix(endsAt, 0)
 	return b, err
 }

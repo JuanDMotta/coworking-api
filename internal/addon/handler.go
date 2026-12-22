@@ -9,17 +9,21 @@ import (
 
 // Handler atiende las rutas de servicios adicionales.
 type Handler struct {
-	service *Service
+	service     *Service
+	requireAuth httpx.Middleware
 }
 
 // NewHandler crea el handler.
-func NewHandler(service *Service) *Handler {
-	return &Handler{service: service}
+func NewHandler(service *Service, requireAuth httpx.Middleware) *Handler {
+	return &Handler{service: service, requireAuth: requireAuth}
 }
 
 // Register añade las rutas al router.
 func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/branches/{id}/services", h.listByBranch)
+	mux.Handle("POST /api/branches/{id}/services", h.requireAuth(http.HandlerFunc(h.create)))
+	mux.Handle("PUT /api/services/{id}", h.requireAuth(http.HandlerFunc(h.update)))
+	mux.Handle("DELETE /api/services/{id}", h.requireAuth(http.HandlerFunc(h.deactivate)))
 }
 
 func (h *Handler) listByBranch(w http.ResponseWriter, r *http.Request) {

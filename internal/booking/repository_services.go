@@ -67,8 +67,8 @@ func insertServices(ctx context.Context, tx *sql.Tx, bookingID int64, services [
 }
 
 // attachServices rellena los servicios de las reservas que cumplen condition.
-func (r *SQLRepository) attachServices(ctx context.Context, bookings []Booking, condition string, arg any) error {
-	rows, err := r.db.QueryContext(ctx, selectBookedServices+" "+condition+" ORDER BY bs.service_id", arg)
+func (r *SQLRepository) attachServices(ctx context.Context, bookings []Booking, condition string, args ...any) error {
+	rows, err := r.db.QueryContext(ctx, selectBookedServices+" "+condition+" ORDER BY bs.service_id", args...)
 	if err != nil {
 		return err
 	}

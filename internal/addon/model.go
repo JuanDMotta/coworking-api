@@ -3,8 +3,14 @@ package addon
 
 import "errors"
 
-// ErrBranchNotFound indica que la sede no existe.
-var ErrBranchNotFound = errors.New("branch not found")
+var (
+	// ErrBranchNotFound indica que la sede no existe al listar.
+	ErrBranchNotFound = errors.New("branch not found")
+	// ErrNotFound indica que el servicio o la sede no existen al administrar.
+	ErrNotFound     = errors.New("service not found")
+	ErrForbidden    = errors.New("forbidden")
+	ErrInvalidInput = errors.New("invalid input")
+)
 
 // Addon es un servicio que se puede añadir a una reserva.
 type Addon struct {

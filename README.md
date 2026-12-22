@@ -96,6 +96,17 @@ DELETE /api/bookings/{id}           (con token, solo el dueño)
 GET    /api/bookings/{id}/qr        (con token, solo el dueño; imagen PNG)
 GET    /api/verifications/{code}
 PUT    /api/bookings/{id}/services  (con token, solo el dueño)
+
+Solo admins, sobre su propio coworking:
+
+POST   /api/branches/{id}/spaces
+PUT    /api/spaces/{id}
+DELETE /api/spaces/{id}
+POST   /api/branches/{id}/services
+PUT    /api/services/{id}
+DELETE /api/services/{id}
+GET    /api/admin/bookings?page=1
+DELETE /api/admin/bookings/{id}
 ```
 
 ## Configuración

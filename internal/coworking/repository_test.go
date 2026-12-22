@@ -55,5 +55,12 @@ func TestSQLRepository(t *testing.T) {
 				t.Errorf("%s: exists = %v, %v, want %v", check.name, got, err, check.want)
 			}
 		}
+
+		if owner, found, err := repository.BranchOwner(ctx, 10); err != nil || !found || owner != 1 {
+			t.Errorf("BranchOwner() = %d, %v, %v", owner, found, err)
+		}
+		if _, found, err := repository.BranchOwner(ctx, 99); err != nil || found {
+			t.Errorf("BranchOwner(unknown) found = %v, %v", found, err)
+		}
 	})
 }

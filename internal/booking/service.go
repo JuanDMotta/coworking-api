@@ -33,7 +33,9 @@ type Repository interface {
 	Get(ctx context.Context, id int64) (Booking, error)
 	GetByCode(ctx context.Context, code string) (Booking, error)
 	// Cancel cancela una reserva activa o devuelve ErrAlreadyCancelled.
-	Cancel(ctx context.Context, id int64) error
+	Cancel(ctx context.Context, id int64, cancelledBy auth.Role) error
+	// ListByCoworking devuelve un tramo de las reservas y el total.
+	ListByCoworking(ctx context.Context, coworkingID int64, limit, offset int) ([]Booking, int, error)
 	// FindService devuelve ErrInvalidInput si el servicio no existe.
 	FindService(ctx context.Context, id int64) (ServiceInfo, error)
 	// ReplaceServices cambia los servicios de una reserva activa.
@@ -143,10 +145,10 @@ func (s *Service) Cancel(ctx context.Context, user auth.User, id int64) (Booking
 	if booking.StartsAt.Sub(s.now()) < cancelNotice {
 		return Booking{}, ErrCancelTooLate
 	}
-	if err := s.repository.Cancel(ctx, id); err != nil {
+	if err := s.repository.Cancel(ctx, id, auth.RoleMember); err != nil {
 		return Booking{}, err
 	}
-	booking.Status = StatusCancelled
+	booking.Status, booking.CancelledBy = StatusCancelled, auth.RoleMember
 	return booking, nil
 }
 

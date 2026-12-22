@@ -9,17 +9,14 @@ import (
 	"nidos/internal/platform/httpx"
 )
 
-// Middleware protege una ruta.
-type Middleware func(http.Handler) http.Handler
-
 // Handler atiende las rutas de reservas.
 type Handler struct {
 	service     *Service
-	requireAuth Middleware
+	requireAuth httpx.Middleware
 }
 
 // NewHandler crea el handler.
-func NewHandler(service *Service, requireAuth Middleware) *Handler {
+func NewHandler(service *Service, requireAuth httpx.Middleware) *Handler {
 	return &Handler{service: service, requireAuth: requireAuth}
 }
 
@@ -33,6 +30,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("DELETE /api/bookings/{id}", h.requireAuth(http.HandlerFunc(h.cancel)))
 	mux.Handle("GET /api/bookings/{id}/qr", h.requireAuth(http.HandlerFunc(h.qr)))
 	mux.Handle("PUT /api/bookings/{id}/services", h.requireAuth(http.HandlerFunc(h.changeServices)))
+	mux.Handle("GET /api/admin/bookings", h.requireAuth(http.HandlerFunc(h.listForAdmin)))
+	mux.Handle("DELETE /api/admin/bookings/{id}", h.requireAuth(http.HandlerFunc(h.cancelAsAdmin)))
 }
 
 func (h *Handler) availability(w http.ResponseWriter, r *http.Request) {
@@ -161,7 +160,7 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, ErrInvalidInput):
 		httpx.InvalidInput(w)
 	case errors.Is(err, ErrForbidden):
-		httpx.Error(w, http.StatusForbidden, "FORBIDDEN", "You do not have permission to do this.")
+		httpx.Forbidden(w)
 	case errors.Is(err, ErrOutsideOpeningHours):
 		httpx.Error(w, http.StatusBadRequest, "OUTSIDE_OPENING_HOURS", "The booking is outside opening hours.")
 	case errors.Is(err, ErrInPast):
@@ -179,6 +178,8 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 		httpx.Error(w, http.StatusBadRequest, "SERVICE_NOT_IN_BRANCH", "The service is not available at this branch.")
 	case errors.Is(err, ErrChangeTooLate):
 		httpx.Error(w, http.StatusConflict, "CHANGE_TOO_LATE", "This booking can no longer be changed.")
+	case errors.Is(err, ErrBookingEnded):
+		httpx.Error(w, http.StatusConflict, "BOOKING_ENDED", "This booking has already ended.")
 	default:
 		httpx.InternalError(w, err)
 	}

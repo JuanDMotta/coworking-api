@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"nidos/internal/auth"
 	"nidos/internal/platform/database/dbtest"
 )
 
@@ -176,13 +177,13 @@ func TestSQLRepositoryReadAndCancel(t *testing.T) {
 			t.Errorf("Get(unknown) error = %v, want %v", err, ErrNotFound)
 		}
 
-		if err := repository.Cancel(ctx, early.ID); err != nil {
+		if err := repository.Cancel(ctx, early.ID, auth.RoleMember); err != nil {
 			t.Fatal(err)
 		}
-		if err := repository.Cancel(ctx, early.ID); !errors.Is(err, ErrAlreadyCancelled) {
+		if err := repository.Cancel(ctx, early.ID, auth.RoleAdmin); !errors.Is(err, ErrAlreadyCancelled) {
 			t.Errorf("second Cancel() error = %v, want %v", err, ErrAlreadyCancelled)
 		}
-		if got, err := repository.Get(ctx, early.ID); err != nil || got.Status != StatusCancelled {
+		if got, err := repository.Get(ctx, early.ID); err != nil || got.Status != StatusCancelled || got.CancelledBy != auth.RoleMember {
 			t.Errorf("Get() = %+v, %v, want cancelled", got, err)
 		}
 	})

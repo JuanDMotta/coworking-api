@@ -33,6 +33,11 @@ func InvalidInput(w http.ResponseWriter) {
 	Error(w, http.StatusBadRequest, "INVALID_INPUT", "Invalid input.")
 }
 
+// Forbidden responde a quien no tiene permiso.
+func Forbidden(w http.ResponseWriter) {
+	Error(w, http.StatusForbidden, "FORBIDDEN", "You do not have permission to do this.")
+}
+
 // NotFound responde a las rutas que no existen.
 func NotFound(w http.ResponseWriter, _ *http.Request) {
 	Error(w, http.StatusNotFound, "NOT_FOUND", "Resource not found.")

@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"testing"
 
+	"nidos/internal/auth"
 	"nidos/internal/platform/database/dbtest"
 )
 
@@ -55,7 +56,7 @@ func TestSQLRepositoryServices(t *testing.T) {
 			t.Errorf("Get() = %+v, %v", got, err)
 		}
 
-		if err := repository.Cancel(ctx, created.ID); err != nil {
+		if err := repository.Cancel(ctx, created.ID, auth.RoleMember); err != nil {
 			t.Fatal(err)
 		}
 		if err := repository.ReplaceServices(ctx, created.ID, nil, 300); !errors.Is(err, ErrAlreadyCancelled) {
