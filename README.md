@@ -81,6 +81,11 @@ GET  /api/branches/{id}/spaces
 GET  /api/spaces/{id}
 GET  /api/spaces/{id}/availability?date=YYYY-MM-DD
 POST /api/bookings                  (miembros, con token)
+GET    /api/bookings                (con token)
+GET    /api/bookings/{id}           (con token, solo el dueño)
+DELETE /api/bookings/{id}           (con token, solo el dueño)
+GET    /api/bookings/{id}/qr        (con token, solo el dueño; imagen PNG)
+GET    /api/verifications/{code}
 ```
 
 ## Configuración
@@ -92,6 +97,7 @@ POST /api/bookings                  (miembros, con token)
 | `SQLITE_PATH` | `nidos.db` | Archivo de SQLite |
 | `DATABASE_URL` | | URL de PostgreSQL, obligatoria con `postgres` |
 | `CORS_ALLOWED_ORIGIN` | `http://localhost:5173` | Origen de la web |
+| `PUBLIC_WEB_URL` | `http://localhost:5173` | Dirección de la web en el enlace del QR |
 | `JWT_SECRET` | | Secreto de los tokens, obligatorio para la API |
 | `SEED_PASSWORD` | | Contraseña de los usuarios de prueba |
 | `POSTGRES_PASSWORD` | | Contraseña de PostgreSQL en Docker Compose |

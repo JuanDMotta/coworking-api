@@ -19,6 +19,8 @@ type Config struct {
 	SQLitePath        string
 	DatabaseURL       string
 	CORSAllowedOrigin string
+	// PublicWebURL es la dirección de la web a la que apuntan los QR.
+	PublicWebURL string
 	// JWTSecret solo lo necesita la API, y SeedPassword solo el seed.
 	JWTSecret    string
 	SeedPassword string
@@ -43,6 +45,7 @@ func Load() (Config, error) {
 		SQLitePath:        getEnv("SQLITE_PATH", "nidos.db"),
 		DatabaseURL:       os.Getenv("DATABASE_URL"),
 		CORSAllowedOrigin: getEnv("CORS_ALLOWED_ORIGIN", "http://localhost:5173"),
+		PublicWebURL:      getEnv("PUBLIC_WEB_URL", "http://localhost:5173"),
 		JWTSecret:         os.Getenv("JWT_SECRET"),
 		SeedPassword:      os.Getenv("SEED_PASSWORD"),
 	}

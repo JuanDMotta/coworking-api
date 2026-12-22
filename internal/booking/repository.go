@@ -31,10 +31,14 @@ func NewSQLRepository(db *sql.DB) *SQLRepository {
 // FindSpace devuelve los datos de reserva de un espacio activo.
 func (r *SQLRepository) FindSpace(ctx context.Context, spaceID int64) (Space, error) {
 	var space Space
-	err := r.db.QueryRowContext(ctx, `SELECT s.price_per_hour, b.timezone, b.opening_hour, b.closing_hour
-		FROM spaces s JOIN branches b ON b.id = s.branch_id
+	err := r.db.QueryRowContext(ctx, `SELECT s.price_per_hour, b.timezone, b.opening_hour, b.closing_hour,
+			s.name, b.name, c.name
+		FROM spaces s
+		JOIN branches b ON b.id = s.branch_id
+		JOIN coworkings c ON c.id = b.coworking_id
 		WHERE s.active AND s.id = $1`, spaceID).
-		Scan(&space.PricePerHour, &space.Timezone, &space.OpeningHour, &space.ClosingHour)
+		Scan(&space.PricePerHour, &space.Timezone, &space.OpeningHour, &space.ClosingHour,
+			&space.Name, &space.BranchName, &space.CoworkingName)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Space{}, ErrSpaceNotFound
 	}
@@ -105,14 +109,93 @@ func (r *SQLRepository) insert(ctx context.Context, booking Booking) (int64, err
 
 	var id int64
 	err = tx.QueryRowContext(ctx, `INSERT INTO bookings
-		(space_id, user_id, starts_at, ends_at, status, price_per_hour, total_price)
-		VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+		(space_id, user_id, starts_at, ends_at, status, price_per_hour, total_price, verification_code)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
 		booking.SpaceID, booking.UserID, booking.StartsAt.Unix(), booking.EndsAt.Unix(),
-		booking.Status, booking.PricePerHour, booking.TotalPrice).Scan(&id)
+		booking.Status, booking.PricePerHour, booking.TotalPrice, booking.VerificationCode).Scan(&id)
 	if err != nil {
 		return 0, err
 	}
 	return id, tx.Commit()
+}
+
+// Una reserva se muestra aunque su espacio se haya desactivado después.
+const selectBookings = `SELECT k.id, k.space_id, k.user_id, k.starts_at, k.ends_at, k.status,
+		k.price_per_hour, k.total_price, k.verification_code, s.name, b.name, c.name, b.timezone
+	FROM bookings k
+	JOIN spaces s ON s.id = k.space_id
+	JOIN branches b ON b.id = s.branch_id
+	JOIN coworkings c ON c.id = b.coworking_id`
+
+// ListByUser devuelve las reservas de un usuario, las más recientes primero.
+func (r *SQLRepository) ListByUser(ctx context.Context, userID int64) ([]Booking, error) {
+	rows, err := r.db.QueryContext(ctx,
+		selectBookings+" WHERE k.user_id = $1 ORDER BY k.starts_at DESC, k.id DESC", userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	bookings := []Booking{}
+	for rows.Next() {
+		booking, err := scanBooking(rows)
+		if err != nil {
+			return nil, err
+		}
+		bookings = append(bookings, booking)
+	}
+	return bookings, rows.Err()
+}
+
+// Get busca una reserva por su id.
+func (r *SQLRepository) Get(ctx context.Context, id int64) (Booking, error) {
+	return r.getOne(ctx, selectBookings+" WHERE k.id = $1", id)
+}
+
+// GetByCode busca una reserva por su código de verificación.
+func (r *SQLRepository) GetByCode(ctx context.Context, code string) (Booking, error) {
+	return r.getOne(ctx, selectBookings+" WHERE k.verification_code = $1", code)
+}
+
+// Cancel marca la reserva como cancelada, sin borrarla.
+func (r *SQLRepository) Cancel(ctx context.Context, id int64) error {
+	// La condición sobre el estado evita cancelar dos veces a la vez.
+	result, err := r.db.ExecContext(ctx,
+		"UPDATE bookings SET status = 'cancelled' WHERE id = $1 AND status = 'active'", id)
+	if err != nil {
+		return err
+	}
+	updated, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if updated == 0 {
+		return ErrAlreadyCancelled
+	}
+	return nil
+}
+
+func (r *SQLRepository) getOne(ctx context.Context, query string, arg any) (Booking, error) {
+	booking, err := scanBooking(r.db.QueryRowContext(ctx, query, arg))
+	if errors.Is(err, sql.ErrNoRows) {
+		return Booking{}, ErrNotFound
+	}
+	return booking, err
+}
+
+// scanner lo cumplen *sql.Row y *sql.Rows.
+type scanner interface {
+	Scan(dest ...any) error
+}
+
+func scanBooking(row scanner) (Booking, error) {
+	var b Booking
+	var startsAt, endsAt int64
+	err := row.Scan(&b.ID, &b.SpaceID, &b.UserID, &startsAt, &endsAt, &b.Status,
+		&b.PricePerHour, &b.TotalPrice, &b.VerificationCode,
+		&b.SpaceName, &b.BranchName, &b.CoworkingName, &b.Timezone)
+	b.StartsAt, b.EndsAt = time.Unix(startsAt, 0), time.Unix(endsAt, 0)
+	return b, err
 }
 
 // hasCode indica si err es un error de PostgreSQL con ese código.

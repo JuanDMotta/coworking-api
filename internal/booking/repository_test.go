@@ -2,6 +2,7 @@ package booking
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
 	"errors"
 	"strings"
@@ -44,6 +45,8 @@ func slot(spaceID int64, startHour, hours int) Booking {
 		Status:       StatusActive,
 		PricePerHour: 300,
 		TotalPrice:   300 * int64(hours),
+
+		VerificationCode: rand.Text(),
 	}
 }
 
@@ -54,7 +57,7 @@ func TestSQLRepository(t *testing.T) {
 		repository := NewSQLRepository(db)
 
 		space, err := repository.FindSpace(ctx, 100)
-		if err != nil || space != (Space{300, "America/Mexico_City", 8, 20}) {
+		if err != nil || space != (Space{300, "America/Mexico_City", 8, 20, "A", "Downtown", "First"}) {
 			t.Fatalf("FindSpace() = %+v, %v", space, err)
 		}
 		if _, err := repository.FindSpace(ctx, 102); !errors.Is(err, ErrSpaceNotFound) {
@@ -137,6 +140,50 @@ func TestSQLRepositoryConcurrentCreate(t *testing.T) {
 		}
 		if created != 1 {
 			t.Errorf("created = %d, want 1", created)
+		}
+	})
+}
+
+func TestSQLRepositoryReadAndCancel(t *testing.T) {
+	dbtest.Run(t, func(t *testing.T, db *sql.DB) {
+		insertFixtures(t, db)
+		ctx := context.Background()
+		repository := NewSQLRepository(db)
+
+		early, err := repository.Create(ctx, slot(100, 8, 1))
+		if err != nil {
+			t.Fatal(err)
+		}
+		late, err := repository.Create(ctx, slot(100, 15, 1))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		bookings, err := repository.ListByUser(ctx, 1)
+		if err != nil || len(bookings) != 2 || bookings[0].ID != late.ID {
+			t.Fatalf("ListByUser() = %+v, %v, want the latest first", bookings, err)
+		}
+		if others, err := repository.ListByUser(ctx, 99); err != nil || others == nil || len(others) != 0 {
+			t.Errorf("ListByUser(other) = %#v, %v", others, err)
+		}
+
+		got, err := repository.GetByCode(ctx, early.VerificationCode)
+		if err != nil || got.ID != early.ID || got.UserID != 1 || got.CoworkingName != "First" ||
+			got.BranchName != "Downtown" || got.SpaceName != "A" || !got.StartsAt.Equal(early.StartsAt) {
+			t.Errorf("GetByCode() = %+v, %v", got, err)
+		}
+		if _, err := repository.Get(ctx, 999); !errors.Is(err, ErrNotFound) {
+			t.Errorf("Get(unknown) error = %v, want %v", err, ErrNotFound)
+		}
+
+		if err := repository.Cancel(ctx, early.ID); err != nil {
+			t.Fatal(err)
+		}
+		if err := repository.Cancel(ctx, early.ID); !errors.Is(err, ErrAlreadyCancelled) {
+			t.Errorf("second Cancel() error = %v, want %v", err, ErrAlreadyCancelled)
+		}
+		if got, err := repository.Get(ctx, early.ID); err != nil || got.Status != StatusCancelled {
+			t.Errorf("Get() = %+v, %v, want cancelled", got, err)
 		}
 	})
 }

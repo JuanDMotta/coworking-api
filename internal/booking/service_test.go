@@ -34,6 +34,46 @@ func (f *fakeRepository) Create(_ context.Context, booking Booking) (Booking, er
 	return booking, nil
 }
 
+const testWebURL = "http://web.test/"
+
+func (f *fakeRepository) ListByUser(_ context.Context, userID int64) ([]Booking, error) {
+	bookings := []Booking{}
+	for _, b := range f.bookings {
+		if b.UserID == userID {
+			bookings = append(bookings, b)
+		}
+	}
+	return bookings, nil
+}
+
+func (f *fakeRepository) Get(_ context.Context, id int64) (Booking, error) {
+	for _, b := range f.bookings {
+		if b.ID == id {
+			return b, nil
+		}
+	}
+	return Booking{}, ErrNotFound
+}
+
+func (f *fakeRepository) GetByCode(_ context.Context, code string) (Booking, error) {
+	for _, b := range f.bookings {
+		if b.VerificationCode == code {
+			return b, nil
+		}
+	}
+	return Booking{}, ErrNotFound
+}
+
+func (f *fakeRepository) Cancel(_ context.Context, id int64) error {
+	for i := range f.bookings {
+		if f.bookings[i].ID == id && f.bookings[i].Status == StatusActive {
+			f.bookings[i].Status = StatusCancelled
+			return nil
+		}
+	}
+	return ErrAlreadyCancelled
+}
+
 // Son las 10:30 del 10 de enero en la Ciudad de México (16:30 UTC).
 func testClock() time.Time { return time.Date(2027, 1, 10, 16, 30, 0, 0, time.UTC) }
 
@@ -68,7 +108,7 @@ func TestCreate(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			service := NewService(&fakeRepository{}, testClock)
+			service := NewService(&fakeRepository{}, testClock, testWebURL)
 
 			_, err := service.Create(context.Background(), test.user, test.request)
 			if !errors.Is(err, test.want) {
@@ -79,7 +119,7 @@ func TestCreate(t *testing.T) {
 }
 
 func TestCreateStoresPriceAndLocalTime(t *testing.T) {
-	service := NewService(&fakeRepository{}, testClock)
+	service := NewService(&fakeRepository{}, testClock, testWebURL)
 
 	booking, err := service.Create(context.Background(), member, request(1, "2027-01-11", 10, 3))
 	if err != nil {
@@ -97,7 +137,7 @@ func TestCreateStoresPriceAndLocalTime(t *testing.T) {
 }
 
 func TestAvailability(t *testing.T) {
-	service := NewService(&fakeRepository{}, testClock)
+	service := NewService(&fakeRepository{}, testClock, testWebURL)
 	ctx := context.Background()
 	if _, err := service.Create(ctx, member, request(1, "2027-01-10", 13, 2)); err != nil {
 		t.Fatal(err)
@@ -130,5 +170,80 @@ func TestAvailability(t *testing.T) {
 		if got := free(date); len(got) != 0 {
 			t.Errorf("%s = %v, want no free hours", date, got)
 		}
+	}
+}
+
+func TestCancel(t *testing.T) {
+	// La reserva empieza a las 11:00, hora de la Ciudad de México (17:00 UTC).
+	start := time.Date(2027, 1, 10, 17, 0, 0, 0, time.UTC)
+
+	tests := []struct {
+		name string
+		now  time.Time
+		user auth.User
+		id   int64
+		want error
+	}{
+		{"one minute before", start.Add(-time.Minute), member, 1, nil},
+		{"less than a minute", start.Add(-59 * time.Second), member, 1, ErrCancelTooLate},
+		{"already started", start.Add(time.Hour), member, 1, ErrCancelTooLate},
+		{"not the owner", testClock(), auth.User{ID: 8, Role: auth.RoleMember}, 1, ErrForbidden},
+		{"unknown booking", testClock(), member, 9, ErrNotFound},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			now := testClock()
+			service := NewService(&fakeRepository{}, func() time.Time { return now }, testWebURL)
+			ctx := context.Background()
+			if _, err := service.Create(ctx, member, request(1, "2027-01-10", 11, 1)); err != nil {
+				t.Fatal(err)
+			}
+			now = test.now
+
+			booking, err := service.Cancel(ctx, test.user, test.id)
+			if !errors.Is(err, test.want) {
+				t.Fatalf("error = %v, want %v", err, test.want)
+			}
+			if test.want == nil {
+				if booking.Status != StatusCancelled {
+					t.Errorf("status = %s", booking.Status)
+				}
+				if _, err := service.Cancel(ctx, member, 1); !errors.Is(err, ErrAlreadyCancelled) {
+					t.Errorf("second cancel error = %v, want %v", err, ErrAlreadyCancelled)
+				}
+			}
+		})
+	}
+}
+
+func TestGetAndVerify(t *testing.T) {
+	service := NewService(&fakeRepository{}, testClock, testWebURL)
+	ctx := context.Background()
+	created, err := service.Create(ctx, member, request(1, "2027-01-11", 10, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created.VerificationCode == "" || created.VerificationURL != "" {
+		t.Errorf("created = %+v", created)
+	}
+
+	booking, err := service.Get(ctx, member, created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "http://web.test/verify/" + created.VerificationCode; booking.VerificationURL != want {
+		t.Errorf("verification_url = %q, want %q", booking.VerificationURL, want)
+	}
+	if _, err := service.Get(ctx, auth.User{ID: 8}, created.ID); !errors.Is(err, ErrForbidden) {
+		t.Errorf("foreign Get() error = %v, want %v", err, ErrForbidden)
+	}
+
+	verification, err := service.Verify(ctx, created.VerificationCode)
+	if err != nil || verification.Status != StatusActive {
+		t.Errorf("Verify() = %+v, %v", verification, err)
+	}
+	if _, err := service.Verify(ctx, "unknown"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("Verify(unknown) error = %v, want %v", err, ErrNotFound)
 	}
 }

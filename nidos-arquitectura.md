@@ -243,6 +243,11 @@ GET    /admin/bookings?page=1                admin
 - `POST /bookings` recibe `{"space_id", "date", "start_hour", "hours"}`, con fecha y hora de la sede.
 - La reserva responde `id`, `space_id`, `starts_at`, `ends_at` (ISO 8601 con el desfase de la sede), `status`, `price_per_hour` y `total_price`.
 - La disponibilidad devuelve todas las horas de atención: `[{"hour": 8, "available": true}]`.
+- Toda reserva incluye además `space_name`, `branch_name` y `coworking_name`. El detalle añade `verification_url`.
+- `GET /bookings` devuelve todas las del usuario, las más recientes primero, sin paginar.
+- `DELETE /bookings/{id}` responde `200` con la reserva cancelada. Repetirlo da `409 ALREADY_CANCELLED`.
+- El QR se puede obtener aunque la reserva esté cancelada.
+- La verificación responde `coworking_name`, `branch_name`, `space_name`, `starts_at`, `ends_at` y `status`.
 
 Las rutas sin marca son públicas. Las respuestas usan JSON en `snake_case` y los listados son arreglos. El listado del admin muestra 20 reservas por página.
 
@@ -258,14 +263,14 @@ Las rutas sin marca son públicas. Las respuestas usan JSON en `snake_case` y lo
 | `401` | Sin sesión o credenciales incorrectas | `UNAUTHORIZED`, `INVALID_CREDENTIALS` |
 | `403` | Sin permiso, reserva ajena o usuario bloqueado | `FORBIDDEN`, `USER_BLOCKED` |
 | `404` | No existe el recurso, la ruta o el método | `NOT_FOUND` |
-| `409` | Conflicto con el estado actual | `SLOT_TAKEN`, `CANCEL_TOO_LATE`, `EMAIL_TAKEN` |
+| `409` | Conflicto con el estado actual | `SLOT_TAKEN`, `CANCEL_TOO_LATE`, `ALREADY_CANCELLED`, `EMAIL_TAKEN` |
 | `500` | Error interno | `INTERNAL_ERROR` |
 | `503` | La base de datos no responde (`/health`) | `DATABASE_UNAVAILABLE` |
 
 **Archivos**
 
 - QR: imagen PNG. Se pide con el token.
-- `PUBLIC_WEB_URL` define la dirección del enlace. Para escanearlo desde un teléfono no puede ser `localhost`.
+- `PUBLIC_WEB_URL` define la dirección del enlace; por defecto es `http://localhost:5173`. Para escanearlo desde un teléfono no puede ser `localhost`.
 - Imágenes: JPEG o PNG de hasta 2 MB, guardadas en una carpeta montada como volumen de Docker.
 
 ## 7. Plan de iteraciones

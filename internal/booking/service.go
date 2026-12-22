@@ -2,7 +2,9 @@ package booking
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
+	"strings"
 	"time"
 
 	"nidos/internal/auth"
@@ -13,6 +15,8 @@ const (
 	maxHours = 8
 	// maxDaysAhead es la anticipación máxima, contada por fechas.
 	maxDaysAhead = 30
+	// cancelNotice es la antelación mínima para cancelar.
+	cancelNotice = time.Minute
 )
 
 // Repository es lo que el service necesita para leer y guardar reservas.
@@ -23,17 +27,26 @@ type Repository interface {
 	ListBusy(ctx context.Context, spaceID int64, from, to time.Time) ([]Period, error)
 	// Create guarda la reserva o devuelve ErrSlotTaken.
 	Create(ctx context.Context, booking Booking) (Booking, error)
+	// ListByUser devuelve las reservas de un usuario, las más recientes primero.
+	ListByUser(ctx context.Context, userID int64) ([]Booking, error)
+	// Get y GetByCode devuelven ErrNotFound si no existe.
+	Get(ctx context.Context, id int64) (Booking, error)
+	GetByCode(ctx context.Context, code string) (Booking, error)
+	// Cancel cancela una reserva activa o devuelve ErrAlreadyCancelled.
+	Cancel(ctx context.Context, id int64) error
 }
 
 // Service aplica las reglas de reserva.
 type Service struct {
 	repository Repository
 	now        func() time.Time
+	webURL     string
 }
 
-// NewService crea el service. now es el reloj, que las pruebas pueden fijar.
-func NewService(repository Repository, now func() time.Time) *Service {
-	return &Service{repository: repository, now: now}
+// NewService crea el service. now es el reloj, que las pruebas pueden fijar, y
+// webURL la dirección de la web a la que apuntan los QR.
+func NewService(repository Repository, now func() time.Time, webURL string) *Service {
+	return &Service{repository: repository, now: now, webURL: strings.TrimRight(webURL, "/")}
 }
 
 // Create reserva un espacio para un miembro.
@@ -73,7 +86,100 @@ func (s *Service) Create(ctx context.Context, user auth.User, request Request) (
 		Status:       StatusActive,
 		PricePerHour: space.PricePerHour,
 		TotalPrice:   space.PricePerHour * int64(request.Hours),
+
+		SpaceName:        space.Name,
+		BranchName:       space.BranchName,
+		CoworkingName:    space.CoworkingName,
+		VerificationCode: rand.Text(),
+		Timezone:         space.Timezone,
 	})
+}
+
+// List devuelve las reservas del usuario.
+func (s *Service) List(ctx context.Context, user auth.User) ([]Booking, error) {
+	bookings, err := s.repository.ListByUser(ctx, user.ID)
+	if err != nil {
+		return nil, err
+	}
+	for i := range bookings {
+		if bookings[i], err = localize(bookings[i]); err != nil {
+			return nil, err
+		}
+	}
+	return bookings, nil
+}
+
+// Get devuelve el detalle de una reserva propia, con su enlace de verificación.
+func (s *Service) Get(ctx context.Context, user auth.User, id int64) (Booking, error) {
+	booking, err := s.owned(ctx, user, id)
+	if err != nil {
+		return Booking{}, err
+	}
+	booking.VerificationURL = s.webURL + "/verify/" + booking.VerificationCode
+	return booking, nil
+}
+
+// Cancel cancela una reserva propia si todavía hay tiempo.
+func (s *Service) Cancel(ctx context.Context, user auth.User, id int64) (Booking, error) {
+	booking, err := s.owned(ctx, user, id)
+	if err != nil {
+		return Booking{}, err
+	}
+	if booking.Status == StatusCancelled {
+		return Booking{}, ErrAlreadyCancelled
+	}
+	// Se permite hasta un minuto antes, incluido.
+	if booking.StartsAt.Sub(s.now()) < cancelNotice {
+		return Booking{}, ErrCancelTooLate
+	}
+	if err := s.repository.Cancel(ctx, id); err != nil {
+		return Booking{}, err
+	}
+	booking.Status = StatusCancelled
+	return booking, nil
+}
+
+// Verify devuelve los datos públicos de la reserva de un código.
+func (s *Service) Verify(ctx context.Context, code string) (Verification, error) {
+	booking, err := s.repository.GetByCode(ctx, code)
+	if err != nil {
+		return Verification{}, err
+	}
+	booking, err = localize(booking)
+	if err != nil {
+		return Verification{}, err
+	}
+	return Verification{
+		CoworkingName: booking.CoworkingName,
+		BranchName:    booking.BranchName,
+		SpaceName:     booking.SpaceName,
+		StartsAt:      booking.StartsAt,
+		EndsAt:        booking.EndsAt,
+		Status:        booking.Status,
+	}, nil
+}
+
+// owned busca una reserva y comprueba que sea del usuario.
+func (s *Service) owned(ctx context.Context, user auth.User, id int64) (Booking, error) {
+	booking, err := s.repository.Get(ctx, id)
+	if err != nil {
+		return Booking{}, err
+	}
+	if booking.UserID != user.ID {
+		return Booking{}, ErrForbidden
+	}
+	return localize(booking)
+}
+
+// localize pasa las fechas a la zona horaria de la sede.
+func localize(booking Booking) (Booking, error) {
+	location, err := time.LoadLocation(booking.Timezone)
+	if err != nil {
+		return Booking{}, fmt.Errorf("load timezone: %w", err)
+	}
+	booking.StartsAt = booking.StartsAt.In(location)
+	booking.EndsAt = booking.EndsAt.In(location)
+	return booking, nil
 }
 
 // Availability devuelve todas las horas de atención de un día y si están libres.

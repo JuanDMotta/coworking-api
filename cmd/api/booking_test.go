@@ -3,7 +3,9 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"image/png"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -26,8 +28,9 @@ func TestBookingFlow(t *testing.T) {
 		}
 	}
 	handler := newHandler(db, config.Config{
-		DBDriver:  config.DriverSQLite,
-		JWTSecret: "test-secret-with-at-least-32-chars",
+		DBDriver:     config.DriverSQLite,
+		JWTSecret:    "test-secret-with-at-least-32-chars",
+		PublicWebURL: "http://web.test",
 	})
 
 	response := send(handler, http.MethodPost, "/api/auth/register", "",
@@ -76,6 +79,61 @@ func TestBookingFlow(t *testing.T) {
 	}
 	expect(t, send(handler, http.MethodGet, "/api/spaces/1/availability", "", ""),
 		http.StatusBadRequest, "INVALID_INPUT")
+
+	// Detalle, QR, cancelación y verificación.
+	detail := send(handler, http.MethodGet, "/api/bookings/1", session.Token, "")
+	expect(t, detail, http.StatusOK, "")
+	var stored struct {
+		VerificationURL string `json:"verification_url"`
+		SpaceName       string `json:"space_name"`
+	}
+	if err := json.Unmarshal(detail.Body.Bytes(), &stored); err != nil {
+		t.Fatal(err)
+	}
+	code, found := strings.CutPrefix(stored.VerificationURL, "http://web.test/verify/")
+	if !found || code == "" || stored.SpaceName != "Meeting room" {
+		t.Fatalf("detail = %s", detail.Body)
+	}
+
+	qr := send(handler, http.MethodGet, "/api/bookings/1/qr", session.Token, "")
+	expect(t, qr, http.StatusOK, "")
+	if _, err := png.Decode(qr.Body); err != nil || qr.Header().Get("Content-Type") != "image/png" {
+		t.Errorf("qr is not a PNG: %v", err)
+	}
+
+	other := send(handler, http.MethodPost, "/api/auth/register", "",
+		`{"name":"Luis","email":"luis@nidos.test","password":"password1"}`)
+	var otherSession auth.Session
+	if err := json.Unmarshal(other.Body.Bytes(), &otherSession); err != nil {
+		t.Fatal(err)
+	}
+	for _, route := range []struct{ method, path string }{
+		{http.MethodGet, "/api/bookings/1"},
+		{http.MethodGet, "/api/bookings/1/qr"},
+		{http.MethodDelete, "/api/bookings/1"},
+	} {
+		expect(t, send(handler, route.method, route.path, otherSession.Token, ""), http.StatusForbidden, "FORBIDDEN")
+		expect(t, send(handler, route.method, route.path, "", ""), http.StatusUnauthorized, "UNAUTHORIZED")
+	}
+
+	expect(t, send(handler, http.MethodDelete, "/api/bookings/1", session.Token, ""), http.StatusOK, "")
+	expect(t, send(handler, http.MethodDelete, "/api/bookings/1", session.Token, ""),
+		http.StatusConflict, "ALREADY_CANCELLED")
+
+	verification := send(handler, http.MethodGet, "/api/verifications/"+code, "", "")
+	expect(t, verification, http.StatusOK, "")
+	public := verification.Body.String()
+	if !strings.Contains(public, `"status":"cancelled"`) || strings.Contains(public, "Ana") ||
+		strings.Contains(public, "price") {
+		t.Errorf("verification = %s", public)
+	}
+	expect(t, send(handler, http.MethodGet, "/api/verifications/unknown", "", ""), http.StatusNotFound, "NOT_FOUND")
+
+	list := send(handler, http.MethodGet, "/api/bookings", session.Token, "")
+	expect(t, list, http.StatusOK, "")
+	if body := list.Body.String(); !strings.Contains(body, `"status":"cancelled"`) || strings.Contains(body, "verification_url") {
+		t.Errorf("list = %s", body)
+	}
 
 	if _, err := db.Exec("UPDATE users SET role = 'admin', coworking_id = 1"); err != nil {
 		t.Fatal(err)

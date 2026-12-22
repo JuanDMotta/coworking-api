@@ -9,7 +9,10 @@ import (
 var (
 	ErrSpaceNotFound       = errors.New("space not found")
 	ErrInvalidInput        = errors.New("invalid input")
-	ErrForbidden           = errors.New("only members can book")
+	ErrForbidden           = errors.New("forbidden")
+	ErrNotFound            = errors.New("booking not found")
+	ErrAlreadyCancelled    = errors.New("booking already cancelled")
+	ErrCancelTooLate       = errors.New("too late to cancel")
 	ErrOutsideOpeningHours = errors.New("outside opening hours")
 	ErrInPast              = errors.New("booking in the past")
 	ErrTooFar              = errors.New("booking too far ahead")
@@ -36,14 +39,36 @@ type Booking struct {
 	// Los precios son los vigentes al reservar, en centavos de dólar.
 	PricePerHour int64 `json:"price_per_hour"`
 	TotalPrice   int64 `json:"total_price"`
+	// Los nombres sirven para mostrar la reserva sin más consultas.
+	SpaceName     string `json:"space_name"`
+	BranchName    string `json:"branch_name"`
+	CoworkingName string `json:"coworking_name"`
+	// VerificationURL solo se envía en el detalle, a su dueño.
+	VerificationURL  string `json:"verification_url,omitempty"`
+	VerificationCode string `json:"-"`
+	Timezone         string `json:"-"`
+}
+
+// Verification es lo que ve cualquiera que tenga el enlace del QR. No incluye
+// datos personales ni precios.
+type Verification struct {
+	CoworkingName string    `json:"coworking_name"`
+	BranchName    string    `json:"branch_name"`
+	SpaceName     string    `json:"space_name"`
+	StartsAt      time.Time `json:"starts_at"`
+	EndsAt        time.Time `json:"ends_at"`
+	Status        Status    `json:"status"`
 }
 
 // Space reúne los datos de un espacio que se necesitan para reservarlo.
 type Space struct {
-	PricePerHour int64
-	Timezone     string
-	OpeningHour  int
-	ClosingHour  int
+	PricePerHour  int64
+	Timezone      string
+	OpeningHour   int
+	ClosingHour   int
+	Name          string
+	BranchName    string
+	CoworkingName string
 }
 
 // Period es un intervalo ocupado. El final no está incluido.

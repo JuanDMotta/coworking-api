@@ -31,7 +31,7 @@ func newHandler(db *sql.DB, cfg config.Config) http.Handler {
 	authHandler := auth.NewHandler(authService)
 	authHandler.Register(mux)
 
-	bookingService := booking.NewService(booking.NewSQLRepository(db), time.Now)
+	bookingService := booking.NewService(booking.NewSQLRepository(db), time.Now, cfg.PublicWebURL)
 	booking.NewHandler(bookingService, authHandler.RequireAuth).Register(mux)
 
 	mux.HandleFunc("/", httpx.NotFound)
