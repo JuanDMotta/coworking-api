@@ -1,0 +1,71 @@
+# Nidos backend
+
+API para reservar espacios y servicios en coworkings. La arquitectura y el plan están en
+[`nidos-arquitectura.md`](nidos-arquitectura.md).
+
+## Requisitos
+
+- Go 1.27
+- Docker con Docker Compose
+
+## Ejecutar en local (SQLite)
+
+```bash
+cp .env.example .env
+go run ./cmd/api
+curl http://localhost:8080/api/health
+```
+
+## Ejecutar con Docker (PostgreSQL)
+
+Define `POSTGRES_PASSWORD` en `.env` y ejecuta:
+
+```bash
+docker compose up --build
+```
+
+PostgreSQL queda disponible en `localhost:5433`.
+
+## Datos de prueba
+
+`cmd/seed` **borra los datos** y carga 3 coworkings, 6 sedes y 18 espacios.
+
+```bash
+go run ./cmd/seed                        # SQLite local
+docker compose run --rm --build seed     # PostgreSQL de Docker
+```
+
+## Pruebas
+
+```bash
+go test ./...
+```
+
+Las pruebas de `repository` usan SQLite. Para probar también PostgreSQL:
+
+```bash
+docker compose up -d db
+docker compose exec db createdb -U nidos nidos_test   # solo la primera vez
+TEST_DATABASE_URL="postgres://nidos:CLAVE@localhost:5433/nidos_test?sslmode=disable" go test ./...
+```
+
+## API disponible
+
+```text
+GET /api/health
+GET /api/coworkings
+GET /api/coworkings/{id}/branches
+GET /api/branches/{id}/spaces
+GET /api/spaces/{id}
+```
+
+## Configuración
+
+| Variable | Valor por defecto | Uso |
+|---|---|---|
+| `HTTP_PORT` | `8080` | Puerto de la API |
+| `DB_DRIVER` | `sqlite` | `sqlite` o `postgres` |
+| `SQLITE_PATH` | `nidos.db` | Archivo de SQLite |
+| `DATABASE_URL` | | URL de PostgreSQL, obligatoria con `postgres` |
+| `CORS_ALLOWED_ORIGIN` | `http://localhost:5173` | Origen de la web |
+| `POSTGRES_PASSWORD` | | Contraseña de PostgreSQL en Docker Compose |

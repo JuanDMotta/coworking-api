@@ -1,0 +1,57 @@
+// Package config lee y valida las variables de entorno.
+package config
+
+import (
+	"fmt"
+	"os"
+	"strconv"
+)
+
+const (
+	DriverSQLite   = "sqlite"
+	DriverPostgres = "postgres"
+)
+
+// Config reúne la configuración de la API.
+type Config struct {
+	HTTPPort          string
+	DBDriver          string
+	SQLitePath        string
+	DatabaseURL       string
+	CORSAllowedOrigin string
+}
+
+// Load construye la configuración a partir del entorno y la valida.
+func Load() (Config, error) {
+	cfg := Config{
+		HTTPPort:          getEnv("HTTP_PORT", "8080"),
+		DBDriver:          getEnv("DB_DRIVER", DriverSQLite),
+		SQLitePath:        getEnv("SQLITE_PATH", "nidos.db"),
+		DatabaseURL:       os.Getenv("DATABASE_URL"),
+		CORSAllowedOrigin: getEnv("CORS_ALLOWED_ORIGIN", "http://localhost:5173"),
+	}
+
+	port, err := strconv.Atoi(cfg.HTTPPort)
+	if err != nil || port < 1 || port > 65535 {
+		return Config{}, fmt.Errorf("invalid HTTP_PORT %q", cfg.HTTPPort)
+	}
+
+	switch cfg.DBDriver {
+	case DriverSQLite:
+	case DriverPostgres:
+		if cfg.DatabaseURL == "" {
+			return Config{}, fmt.Errorf("DATABASE_URL is required when DB_DRIVER is %q", DriverPostgres)
+		}
+	default:
+		return Config{}, fmt.Errorf("invalid DB_DRIVER %q: use %q or %q", cfg.DBDriver, DriverSQLite, DriverPostgres)
+	}
+
+	return cfg, nil
+}
+
+func getEnv(key, fallback string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
+	}
+	return fallback
+}
