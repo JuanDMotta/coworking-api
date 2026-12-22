@@ -11,14 +11,14 @@ API para reservar espacios y servicios en coworkings. La arquitectura y el plan 
 ## Ejecutar en local (SQLite)
 
 ```bash
-cp .env.example .env
+cp .env.example .env   # define JWT_SECRET y SEED_PASSWORD
 go run ./cmd/api
 curl http://localhost:8080/api/health
 ```
 
 ## Ejecutar con Docker (PostgreSQL)
 
-Define `POSTGRES_PASSWORD` en `.env` y ejecuta:
+Define `JWT_SECRET` y `POSTGRES_PASSWORD` en `.env` y ejecuta:
 
 ```bash
 docker compose up --build
@@ -28,7 +28,16 @@ PostgreSQL queda disponible en `localhost:5433`.
 
 ## Datos de prueba
 
-`cmd/seed` **borra los datos** y carga 3 coworkings, 6 sedes y 18 espacios.
+`cmd/seed` **borra los datos** y carga 3 coworkings, 6 sedes, 18 espacios y
+5 usuarios, todos con la contraseña de `SEED_PASSWORD`:
+
+| Correo | Rol |
+|---|---|
+| `member@nidos.test` | miembro |
+| `blocked@nidos.test` | miembro bloqueado |
+| `admin.manuela@nidos.test` | admin |
+| `admin.mergamino@nidos.test` | admin |
+| `admin.takuba@nidos.test` | admin |
 
 ```bash
 go run ./cmd/seed                        # SQLite local
@@ -52,11 +61,14 @@ TEST_DATABASE_URL="postgres://nidos:CLAVE@localhost:5433/nidos_test?sslmode=disa
 ## API disponible
 
 ```text
-GET /api/health
-GET /api/coworkings
-GET /api/coworkings/{id}/branches
-GET /api/branches/{id}/spaces
-GET /api/spaces/{id}
+GET  /api/health
+POST /api/auth/register
+POST /api/auth/login
+GET  /api/me                        (requiere Authorization: Bearer <token>)
+GET  /api/coworkings
+GET  /api/coworkings/{id}/branches
+GET  /api/branches/{id}/spaces
+GET  /api/spaces/{id}
 ```
 
 ## Configuración
@@ -68,4 +80,6 @@ GET /api/spaces/{id}
 | `SQLITE_PATH` | `nidos.db` | Archivo de SQLite |
 | `DATABASE_URL` | | URL de PostgreSQL, obligatoria con `postgres` |
 | `CORS_ALLOWED_ORIGIN` | `http://localhost:5173` | Origen de la web |
+| `JWT_SECRET` | | Secreto de los tokens, obligatorio para la API |
+| `SEED_PASSWORD` | | Contraseña de los usuarios de prueba |
 | `POSTGRES_PASSWORD` | | Contraseña de PostgreSQL en Docker Compose |

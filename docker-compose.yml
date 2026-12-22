@@ -9,6 +9,7 @@ services:
       DB_DRIVER: postgres
       DATABASE_URL: postgres://nidos:${POSTGRES_PASSWORD}@db:5432/nidos?sslmode=disable
       CORS_ALLOWED_ORIGIN: ${CORS_ALLOWED_ORIGIN:-http://localhost:5173}
+      JWT_SECRET: ${JWT_SECRET:?define JWT_SECRET in .env}
     depends_on:
       db:
         condition: service_healthy
@@ -21,6 +22,7 @@ services:
     entrypoint: ["seed"]
     environment:
       DB_DRIVER: postgres
+      SEED_PASSWORD: ${SEED_PASSWORD:-}
       DATABASE_URL: postgres://nidos:${POSTGRES_PASSWORD}@db:5432/nidos?sslmode=disable
     depends_on:
       db:

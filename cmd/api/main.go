@@ -33,6 +33,10 @@ func run() error {
 		return err
 	}
 
+	if err := cfg.ValidateJWTSecret(); err != nil {
+		return err
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 

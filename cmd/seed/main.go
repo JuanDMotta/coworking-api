@@ -4,10 +4,12 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"log/slog"
 	"os"
 	"time"
 
+	"nidos/internal/auth"
 	"nidos/internal/platform/config"
 	"nidos/internal/platform/database"
 )
@@ -29,6 +31,10 @@ func run() error {
 		return err
 	}
 
+	if !auth.ValidPassword(cfg.SeedPassword) {
+		return errors.New("SEED_PASSWORD is required and must have between 8 and 20 characters")
+	}
+
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
@@ -41,12 +47,13 @@ func run() error {
 	if err := database.Migrate(ctx, db, cfg.DBDriver); err != nil {
 		return err
 	}
-	return seed(ctx, db, cfg.DBDriver)
+	hasher := auth.PasswordHasher{Iterations: auth.DefaultIterations}
+	return seed(ctx, db, cfg.DBDriver, hasher, cfg.SeedPassword)
 }
 
 // seed reemplaza todos los datos en una sola transacción: o se cargan
 // completos o la base queda como estaba.
-func seed(ctx context.Context, db *sql.DB, driver string) error {
+func seed(ctx context.Context, db *sql.DB, driver string, hasher auth.PasswordHasher, password string) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -57,6 +64,7 @@ func seed(ctx context.Context, db *sql.DB, driver string) error {
 		return err
 	}
 
+	coworkingIDs := map[string]int64{}
 	for _, coworking := range coworkings {
 		var coworkingID int64
 		err := tx.QueryRowContext(ctx, "INSERT INTO coworkings (name) VALUES ($1) RETURNING id",
@@ -64,6 +72,7 @@ func seed(ctx context.Context, db *sql.DB, driver string) error {
 		if err != nil {
 			return err
 		}
+		coworkingIDs[coworking.name] = coworkingID
 
 		for _, branch := range coworking.branches {
 			var branchID int64
@@ -86,16 +95,20 @@ func seed(ctx context.Context, db *sql.DB, driver string) error {
 			}
 		}
 	}
+
+	if err := seedUsers(ctx, tx, hasher, password, coworkingIDs); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
 // clear vacía las tablas y reinicia los id, para que las pruebas encuentren
 // siempre los mismos.
 func clear(ctx context.Context, tx *sql.Tx, driver string) error {
-	queries := []string{"TRUNCATE spaces, branches, coworkings RESTART IDENTITY"}
+	queries := []string{"TRUNCATE users, spaces, branches, coworkings RESTART IDENTITY"}
 	if driver == config.DriverSQLite {
 		// Primero las tablas que dependen de otras.
-		queries = []string{"DELETE FROM spaces", "DELETE FROM branches", "DELETE FROM coworkings"}
+		queries = []string{"DELETE FROM users", "DELETE FROM spaces", "DELETE FROM branches", "DELETE FROM coworkings"}
 	}
 
 	for _, query := range queries {

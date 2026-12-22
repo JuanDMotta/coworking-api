@@ -19,6 +19,20 @@ type Config struct {
 	SQLitePath        string
 	DatabaseURL       string
 	CORSAllowedOrigin string
+	// JWTSecret solo lo necesita la API, y SeedPassword solo el seed.
+	JWTSecret    string
+	SeedPassword string
+}
+
+// minSecretLength es el largo mínimo del secreto de los tokens.
+const minSecretLength = 32
+
+// ValidateJWTSecret comprueba que la API puede firmar tokens.
+func (c Config) ValidateJWTSecret() error {
+	if len(c.JWTSecret) < minSecretLength {
+		return fmt.Errorf("JWT_SECRET is required and must have at least %d characters", minSecretLength)
+	}
+	return nil
 }
 
 // Load construye la configuración a partir del entorno y la valida.
@@ -29,6 +43,8 @@ func Load() (Config, error) {
 		SQLitePath:        getEnv("SQLITE_PATH", "nidos.db"),
 		DatabaseURL:       os.Getenv("DATABASE_URL"),
 		CORSAllowedOrigin: getEnv("CORS_ALLOWED_ORIGIN", "http://localhost:5173"),
+		JWTSecret:         os.Getenv("JWT_SECRET"),
+		SeedPassword:      os.Getenv("SEED_PASSWORD"),
 	}
 
 	port, err := strconv.Atoi(cfg.HTTPPort)

@@ -3,7 +3,9 @@ package main
 import (
 	"database/sql"
 	"net/http"
+	"time"
 
+	"nidos/internal/auth"
 	"nidos/internal/coworking"
 	"nidos/internal/health"
 	"nidos/internal/platform/config"
@@ -19,6 +21,13 @@ func newHandler(db *sql.DB, cfg config.Config) http.Handler {
 	coworkings := coworking.NewSQLRepository(db)
 	coworking.NewHandler(coworking.NewService(coworkings)).Register(mux)
 	space.NewHandler(space.NewService(space.NewSQLRepository(db), coworkings)).Register(mux)
+
+	authService := auth.NewService(
+		auth.NewSQLRepository(db),
+		auth.PasswordHasher{Iterations: auth.DefaultIterations},
+		auth.NewTokens(cfg.JWTSecret, time.Now),
+	)
+	auth.NewHandler(authService).Register(mux)
 
 	mux.HandleFunc("/", httpx.NotFound)
 

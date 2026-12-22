@@ -28,6 +28,11 @@ func Error(w http.ResponseWriter, status int, code, message string) {
 	JSON(w, status, ErrorBody{Code: code, Message: message})
 }
 
+// InvalidInput responde a una petición con datos no válidos.
+func InvalidInput(w http.ResponseWriter) {
+	Error(w, http.StatusBadRequest, "INVALID_INPUT", "Invalid input.")
+}
+
 // NotFound responde a las rutas que no existen.
 func NotFound(w http.ResponseWriter, _ *http.Request) {
 	Error(w, http.StatusNotFound, "NOT_FOUND", "Resource not found.")

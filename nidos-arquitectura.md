@@ -46,7 +46,9 @@ Además: `member@nidos.test` (activo) y `blocked@nidos.test` (bloqueado). La con
 **Reglas de acceso**
 
 - El registro siempre crea un miembro. El rol nunca se toma de la petición.
+- El registro pide nombre (1 a 50 caracteres), correo y contraseña, y deja la sesión iniciada.
 - La contraseña tiene entre 8 y 20 caracteres.
+- El correo no distingue mayúsculas.
 - Un usuario bloqueado no puede iniciar sesión ni usar la API, aunque tenga un token anterior.
 
 **Escenarios de error al iniciar sesión**
@@ -83,7 +85,8 @@ La versión de Go debe ser la misma en `go.mod` y en la imagen de Docker.
 
 **Autenticación**
 
-- El token dura 8 horas.
+- El token dura 8 horas. El secreto va en `JWT_SECRET`, obligatorio y de al menos 32 caracteres.
+- Registro (`201`) y login (`200`) responden `{"token", "user"}`. `user`, igual que en `/me`, tiene `id`, `name`, `email`, `role` y, en los admins, `coworking_id`.
 - El JWT hecho a mano es para aprender. En producción conviene una librería probada.
 - Al verificar un token: aceptar solo `HS256`, comparar la firma con `hmac.Equal` y revisar `exp`. El secreto viene del entorno.
 - Contraseñas: PBKDF2 con SHA-256, 600 000 iteraciones, sal aleatoria por usuario y comparación en tiempo constante.
@@ -164,7 +167,7 @@ users (admin) N-1 coworkings
 
 | Tabla | Columnas que sostienen las reglas |
 |---|---|
-| `users` | `role`, `status`, `coworking_id` (solo admins), `email` único |
+| `users` | `name`, `email` único en minúsculas, `password_hash`, `role` (`member`, `admin`), `status`, `coworking_id` (solo admins) |
 | `coworkings` | `name` |
 | `branches` | `name`, `address`, `timezone`, `opening_hour`, `closing_hour` |
 | `spaces` | `name`, `type` (`desk`, `meeting_room`, `private_office`), `description`, `capacity`, `price_per_hour`, `active` |
