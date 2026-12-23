@@ -11,6 +11,11 @@ type Repository interface {
 	Create(ctx context.Context, addon Addon) (Addon, error)
 	Update(ctx context.Context, addon Addon) error
 	Deactivate(ctx context.Context, id int64) error
+	// ListByBranch y Get incluyen los desactivados.
+	ListByBranch(ctx context.Context, branchID int64) ([]AdminAddon, error)
+	Get(ctx context.Context, id int64) (AdminAddon, error)
+	// Reactivate devuelve ErrNotFound si no está desactivado.
+	Reactivate(ctx context.Context, id int64) error
 }
 
 // BranchChecker indica si una sede existe y a qué coworking pertenece.

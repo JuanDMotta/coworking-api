@@ -77,6 +77,40 @@ func TestAdminValidation(t *testing.T) {
 	}
 }
 
+func TestAdminListAndReactivate(t *testing.T) {
+	repository := fakeRepository{spaces: []Space{
+		{ID: 1, BranchID: 10, ImageFile: "a.jpg"},
+		{ID: 2, BranchID: 10, ImageFile: "b.jpg"},
+	}}
+	service := NewService(repository, fakeBranches{10: true}, nil)
+	ctx := context.Background()
+
+	for name, test := range map[string]struct {
+		user    auth.User
+		wantErr error
+	}{
+		"owner":           {adminOf(1), nil},
+		"other coworking": {adminOf(2), ErrForbidden},
+		"member":          {auth.User{Role: auth.RoleMember}, ErrForbidden},
+	} {
+		if _, err := service.ListForAdmin(ctx, test.user, 10); !errors.Is(err, test.wantErr) {
+			t.Errorf("%s: ListForAdmin() error = %v, want %v", name, err, test.wantErr)
+		}
+		if err := service.Reactivate(ctx, test.user, 2); !errors.Is(err, test.wantErr) {
+			t.Errorf("%s: Reactivate() error = %v, want %v", name, err, test.wantErr)
+		}
+	}
+	if err := service.Reactivate(ctx, adminOf(1), 9); !errors.Is(err, ErrNotFound) {
+		t.Errorf("Reactivate(unknown) error = %v", err)
+	}
+
+	// Solo el espacio activo anuncia su foto.
+	all, err := service.ListForAdmin(ctx, adminOf(1), 10)
+	if err != nil || len(all) != 2 || all[0].ImageURL == "" || all[1].ImageURL != "" {
+		t.Errorf("ListForAdmin() = %+v, %v", all, err)
+	}
+}
+
 func TestSQLRepositoryAdmin(t *testing.T) {
 	dbtest.Run(t, func(t *testing.T, db *sql.DB) {
 		for _, query := range []string{
@@ -111,6 +145,20 @@ func TestSQLRepositoryAdmin(t *testing.T) {
 		}
 		if err := repository.Update(ctx, space); !errors.Is(err, ErrNotFound) {
 			t.Errorf("Update(inactive) error = %v", err)
+		}
+
+		want := AdminSpace{Space: space, Active: false}
+		if all, err := repository.ListByBranch(ctx, 10); err != nil || len(all) != 1 || all[0] != want {
+			t.Errorf("ListByBranch() = %+v, %v, want %+v", all, err, want)
+		}
+		if err := repository.Reactivate(ctx, space.ID); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := repository.Get(ctx, space.ID); err != nil || !got.Active {
+			t.Errorf("Get() after Reactivate = %+v, %v", got, err)
+		}
+		if err := repository.Reactivate(ctx, space.ID); !errors.Is(err, ErrNotFound) {
+			t.Errorf("Reactivate(active) error = %v", err)
 		}
 	})
 }

@@ -88,6 +88,42 @@ func (s *Service) Deactivate(ctx context.Context, user auth.User, id int64) erro
 	return s.repository.Deactivate(ctx, id)
 }
 
+// ListForAdmin devuelve todos los espacios de una sede del admin, incluidos los desactivados.
+func (s *Service) ListForAdmin(ctx context.Context, user auth.User, branchID int64) ([]AdminSpace, error) {
+	if user.Role != auth.RoleAdmin {
+		return nil, ErrForbidden
+	}
+	if err := s.authorizeBranch(ctx, user, branchID); err != nil {
+		return nil, err
+	}
+	spaces, err := s.repository.ListByBranch(ctx, branchID)
+	if err != nil {
+		return nil, err
+	}
+	for i := range spaces {
+		// La ruta de la foto es pública y no sirve las de los desactivados.
+		if spaces[i].Active {
+			spaces[i].Space = withImageURL(spaces[i].Space)
+		}
+	}
+	return spaces, nil
+}
+
+// Reactivate vuelve a ofrecer un espacio desactivado.
+func (s *Service) Reactivate(ctx context.Context, user auth.User, id int64) error {
+	if user.Role != auth.RoleAdmin {
+		return ErrForbidden
+	}
+	current, err := s.repository.Get(ctx, id)
+	if err != nil {
+		return err
+	}
+	if err := s.authorizeBranch(ctx, user, current.BranchID); err != nil {
+		return err
+	}
+	return s.repository.Reactivate(ctx, id)
+}
+
 // managed devuelve un espacio activo que el admin puede modificar.
 func (s *Service) managed(ctx context.Context, user auth.User, id int64) (Space, error) {
 	if user.Role != auth.RoleAdmin {

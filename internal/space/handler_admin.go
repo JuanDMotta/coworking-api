@@ -42,6 +42,33 @@ func (h *Handler) deactivate(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (h *Handler) listForAdmin(w http.ResponseWriter, r *http.Request) {
+	branchID, ok := httpx.PathID(w, r)
+	if !ok {
+		return
+	}
+	user, _ := auth.UserFromContext(r.Context())
+	spaces, err := h.service.ListForAdmin(r.Context(), user, branchID)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, spaces)
+}
+
+func (h *Handler) reactivate(w http.ResponseWriter, r *http.Request) {
+	id, ok := httpx.PathID(w, r)
+	if !ok {
+		return
+	}
+	user, _ := auth.UserFromContext(r.Context())
+	if err := h.service.Reactivate(r.Context(), user, id); err != nil {
+		writeError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // readAdminRequest lee el id de la ruta, el usuario y el cuerpo.
 func readAdminRequest(w http.ResponseWriter, r *http.Request) (int64, auth.User, Input, bool) {
 	var input Input

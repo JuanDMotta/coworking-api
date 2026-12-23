@@ -87,12 +87,13 @@ func TestBookingFlow(t *testing.T) {
 	var stored struct {
 		VerificationURL string `json:"verification_url"`
 		SpaceName       string `json:"space_name"`
+		BranchID        int64  `json:"branch_id"`
 	}
 	if err := json.Unmarshal(detail.Body.Bytes(), &stored); err != nil {
 		t.Fatal(err)
 	}
 	code, found := strings.CutPrefix(stored.VerificationURL, "http://web.test/verify/")
-	if !found || code == "" || stored.SpaceName != "Meeting room" {
+	if !found || code == "" || stored.SpaceName != "Meeting room" || stored.BranchID != 1 {
 		t.Fatalf("detail = %s", detail.Body)
 	}
 

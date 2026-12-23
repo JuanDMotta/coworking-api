@@ -3,7 +3,7 @@ package space
 import "context"
 
 // Repository es lo que el service necesita para leer los espacios.
-// Los espacios desactivados no se devuelven.
+// Salvo ListByBranch y Get, las lecturas no devuelven los desactivados.
 type Repository interface {
 	ListActiveByBranch(ctx context.Context, branchID int64) ([]Space, error)
 	GetActive(ctx context.Context, id int64) (Space, error)
@@ -11,6 +11,10 @@ type Repository interface {
 	// Update y Deactivate devuelven ErrNotFound si ya no está activo.
 	Update(ctx context.Context, space Space) error
 	Deactivate(ctx context.Context, id int64) error
+	ListByBranch(ctx context.Context, branchID int64) ([]AdminSpace, error)
+	Get(ctx context.Context, id int64) (AdminSpace, error)
+	// Reactivate devuelve ErrNotFound si no está desactivado.
+	Reactivate(ctx context.Context, id int64) error
 	// SwapImage cambia la foto solo si sigue siendo previous.
 	SwapImage(ctx context.Context, id int64, previous, name string) (bool, error)
 }

@@ -42,6 +42,22 @@ func (f fakeRepository) Update(context.Context, Addon) error { return nil }
 
 func (f fakeRepository) Deactivate(context.Context, int64) error { return nil }
 
+// Los dobles tratan el id 2 como desactivado.
+func (f fakeRepository) ListByBranch(context.Context, int64) ([]AdminAddon, error) {
+	all := []AdminAddon{}
+	for _, a := range f {
+		all = append(all, AdminAddon{Addon: a, Active: a.ID != 2})
+	}
+	return all, nil
+}
+
+func (f fakeRepository) Get(ctx context.Context, id int64) (AdminAddon, error) {
+	a, err := f.GetActive(ctx, id)
+	return AdminAddon{Addon: a, Active: id != 2}, err
+}
+
+func (f fakeRepository) Reactivate(context.Context, int64) error { return nil }
+
 func TestListByBranch(t *testing.T) {
 	service := NewService(fakeRepository{{ID: 1}}, fakeBranches{10: true})
 

@@ -118,6 +118,10 @@ DELETE /api/spaces/{id}
 POST   /api/branches/{id}/services
 PUT    /api/services/{id}
 DELETE /api/services/{id}
+POST   /api/spaces/{id}/reactivate
+POST   /api/services/{id}/reactivate
+GET    /api/admin/branches/{id}/spaces    (incluye los desactivados)
+GET    /api/admin/branches/{id}/services  (incluye los desactivados)
 GET    /api/admin/bookings?page=1
 DELETE /api/admin/bookings/{id}
 ```

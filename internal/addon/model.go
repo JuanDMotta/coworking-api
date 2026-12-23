@@ -21,3 +21,9 @@ type Addon struct {
 	// Price es el precio por unidad, en centavos de dólar.
 	Price int64 `json:"price"`
 }
+
+// AdminAddon es un servicio como lo ve su admin, que incluye los desactivados.
+type AdminAddon struct {
+	Addon
+	Active bool `json:"active"`
+}

@@ -46,7 +46,7 @@ Además: `member@nidos.test` (activo) y `blocked@nidos.test` (bloqueado). La con
 - Cada sede tiene una zona horaria (nombre IANA). Las horas y las fechas se interpretan en esa zona.
 - Cada sede define su hora de apertura y de cierre, en horas exactas e iguales todos los días. En los datos de prueba: 08:00 a 20:00.
 - Cada admin gestiona únicamente su coworking.
-- Borrar un espacio o un servicio lo desactiva: deja de ofrecerse y las reservas existentes se conservan. No se puede reactivar.
+- Borrar un espacio o un servicio lo desactiva: deja de ofrecerse y las reservas existentes se conservan. Su admin lo sigue viendo y puede reactivarlo; para editarlo o cambiar su foto, primero hay que reactivarlo.
 - El admin puede cancelar las reservas de su coworking mientras no hayan terminado, incluso en curso. La reserva guarda quién canceló (`cancelled_by`: `member` o `admin`).
 
 **Reglas de acceso**
@@ -241,6 +241,10 @@ DELETE /spaces/{id}                          admin
 POST   /branches/{id}/services               admin
 PUT    /services/{id}                        admin
 DELETE /services/{id}                        admin
+POST   /spaces/{id}/reactivate               admin
+POST   /services/{id}/reactivate             admin
+GET    /admin/branches/{id}/spaces           admin
+GET    /admin/branches/{id}/services         admin
 GET    /admin/bookings?page=1                admin
 DELETE /admin/bookings/{id}                  admin
 ```
@@ -250,7 +254,7 @@ DELETE /admin/bookings/{id}                  admin
 - `POST /bookings` recibe `{"space_id", "date", "start_hour", "hours"}`, con fecha y hora de la sede.
 - La reserva responde `id`, `space_id`, `starts_at`, `ends_at` (ISO 8601 con el desfase de la sede), `status`, `price_per_hour` y `total_price`.
 - La disponibilidad devuelve todas las horas de atención: `[{"hour": 8, "available": true}]`.
-- Toda reserva incluye además `space_name`, `branch_name` y `coworking_name`. El detalle añade `verification_url`.
+- Toda reserva incluye además `branch_id`, `space_name`, `branch_name` y `coworking_name`. El detalle añade `verification_url`.
 - `GET /bookings` devuelve todas las del usuario, las más recientes primero, sin paginar.
 - `DELETE /bookings/{id}` responde `200` con la reserva cancelada. Repetirlo da `409 ALREADY_CANCELLED`.
 - `services` es opcional al crear: `[{"service_id", "quantity"}]`, sin repetidos.
@@ -266,6 +270,8 @@ Las rutas sin marca son públicas. Las respuestas usan JSON en `snake_case` y lo
 - Crear responde `201` y editar `200`, con el objeto. Desactivar responde `204`.
 - `PUT` reemplaza el recurso. Espacio: `name`, `type`, `description`, `capacity`, `price_per_hour`. Servicio: `name`, `description`, `price`. Si falta alguno, `400`.
 - Límites: nombre de 1 a 50 caracteres, descripción de 1 a 500, capacidad de 1 a 100, precio de 0 a 100000 centavos.
+- Los listados de `/admin/branches/{id}` incluyen los desactivados y añaden `active`. Un espacio desactivado no incluye `image_url`.
+- Reactivar responde `204`. Si no existe o ya está activo, `404`.
 - Un miembro, o un admin de otro coworking, recibe `403`. Un recurso inexistente o desactivado, `404`.
 - `GET /admin/bookings` responde `{"items", "page", "page_size": 20, "total"}`, por inicio descendente. Es el único listado que no es un arreglo. Cada reserva añade `member_name` y `member_email`.
 

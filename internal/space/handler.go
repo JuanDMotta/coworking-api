@@ -27,6 +27,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("POST /api/branches/{id}/spaces", h.requireAuth(http.HandlerFunc(h.create)))
 	mux.Handle("PUT /api/spaces/{id}", h.requireAuth(http.HandlerFunc(h.update)))
 	mux.Handle("DELETE /api/spaces/{id}", h.requireAuth(http.HandlerFunc(h.deactivate)))
+	mux.Handle("POST /api/spaces/{id}/reactivate", h.requireAuth(http.HandlerFunc(h.reactivate)))
+	mux.Handle("GET /api/admin/branches/{id}/spaces", h.requireAuth(http.HandlerFunc(h.listForAdmin)))
 }
 
 func (h *Handler) listByBranch(w http.ResponseWriter, r *http.Request) {

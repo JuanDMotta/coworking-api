@@ -1,6 +1,10 @@
 package space
 
-import "context"
+import (
+	"context"
+	"database/sql"
+	"errors"
+)
 
 // Create guarda el espacio y lo devuelve con su id.
 func (r *SQLRepository) Create(ctx context.Context, space Space) (Space, error) {
@@ -34,6 +38,43 @@ func (r *SQLRepository) SwapImage(ctx context.Context, id int64, previous, name 
 // Deactivate marca el espacio como inactivo, sin borrarlo.
 func (r *SQLRepository) Deactivate(ctx context.Context, id int64) error {
 	return r.changeActive(ctx, "UPDATE spaces SET active = FALSE WHERE id = $1 AND active", id)
+}
+
+const selectAllSpaces = "SELECT " + spaceColumns + ", active FROM spaces"
+
+// ListByBranch devuelve todos los espacios de una sede ordenados por id.
+func (r *SQLRepository) ListByBranch(ctx context.Context, branchID int64) ([]AdminSpace, error) {
+	rows, err := r.db.QueryContext(ctx, selectAllSpaces+" WHERE branch_id = $1 ORDER BY id", branchID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	spaces := []AdminSpace{}
+	for rows.Next() {
+		var s AdminSpace
+		if s.Space, err = scanSpace(rows, &s.Active); err != nil {
+			return nil, err
+		}
+		spaces = append(spaces, s)
+	}
+	return spaces, rows.Err()
+}
+
+// Get devuelve un espacio, activo o no, o ErrNotFound.
+func (r *SQLRepository) Get(ctx context.Context, id int64) (AdminSpace, error) {
+	var s AdminSpace
+	var err error
+	s.Space, err = scanSpace(r.db.QueryRowContext(ctx, selectAllSpaces+" WHERE id = $1", id), &s.Active)
+	if errors.Is(err, sql.ErrNoRows) {
+		return AdminSpace{}, ErrNotFound
+	}
+	return s, err
+}
+
+// Reactivate vuelve a marcar como activo un espacio desactivado.
+func (r *SQLRepository) Reactivate(ctx context.Context, id int64) error {
+	return r.changeActive(ctx, "UPDATE spaces SET active = TRUE WHERE id = $1 AND NOT active", id)
 }
 
 // changeActive ejecuta un cambio y devuelve ErrNotFound si no afectó a ninguna fila.

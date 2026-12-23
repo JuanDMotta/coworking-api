@@ -35,3 +35,9 @@ type Space struct {
 	ImageURL  string `json:"image_url,omitempty"`
 	ImageFile string `json:"-"`
 }
+
+// AdminSpace es un espacio como lo ve su admin, que incluye los desactivados.
+type AdminSpace struct {
+	Space
+	Active bool `json:"active"`
+}

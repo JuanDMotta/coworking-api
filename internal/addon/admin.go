@@ -77,6 +77,32 @@ func (s *Service) Deactivate(ctx context.Context, user auth.User, id int64) erro
 	return s.repository.Deactivate(ctx, id)
 }
 
+// ListForAdmin devuelve todos los servicios de una sede del admin, incluidos los desactivados.
+func (s *Service) ListForAdmin(ctx context.Context, user auth.User, branchID int64) ([]AdminAddon, error) {
+	if user.Role != auth.RoleAdmin {
+		return nil, ErrForbidden
+	}
+	if err := s.authorizeBranch(ctx, user, branchID); err != nil {
+		return nil, err
+	}
+	return s.repository.ListByBranch(ctx, branchID)
+}
+
+// Reactivate vuelve a ofrecer un servicio desactivado.
+func (s *Service) Reactivate(ctx context.Context, user auth.User, id int64) error {
+	if user.Role != auth.RoleAdmin {
+		return ErrForbidden
+	}
+	current, err := s.repository.Get(ctx, id)
+	if err != nil {
+		return err
+	}
+	if err := s.authorizeBranch(ctx, user, current.BranchID); err != nil {
+		return err
+	}
+	return s.repository.Reactivate(ctx, id)
+}
+
 // managed devuelve un servicio activo que el admin puede modificar.
 func (s *Service) managed(ctx context.Context, user auth.User, id int64) (Addon, error) {
 	if user.Role != auth.RoleAdmin {

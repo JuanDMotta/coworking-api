@@ -50,7 +50,7 @@ type Booking struct {
 	CoworkingName string `json:"coworking_name"`
 	// Services son los servicios adicionales pedidos.
 	Services []BookedService `json:"services"`
-	BranchID int64           `json:"-"`
+	BranchID int64           `json:"branch_id"`
 	// CancelledBy es "member" o "admin", y solo tiene valor en las canceladas.
 	CancelledBy auth.Role `json:"cancelled_by,omitempty"`
 	CoworkingID int64     `json:"-"`

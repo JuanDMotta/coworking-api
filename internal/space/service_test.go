@@ -53,6 +53,22 @@ func (f fakeRepository) SwapImage(context.Context, int64, string, string) (bool,
 	return true, nil
 }
 
+// Los dobles tratan el id 2 como desactivado.
+func (f fakeRepository) ListByBranch(context.Context, int64) ([]AdminSpace, error) {
+	all := []AdminSpace{}
+	for _, s := range f.spaces {
+		all = append(all, AdminSpace{Space: s, Active: s.ID != 2})
+	}
+	return all, nil
+}
+
+func (f fakeRepository) Get(ctx context.Context, id int64) (AdminSpace, error) {
+	s, err := f.GetActive(ctx, id)
+	return AdminSpace{Space: s, Active: id != 2}, err
+}
+
+func (f fakeRepository) Reactivate(context.Context, int64) error { return nil }
+
 func TestListByBranch(t *testing.T) {
 	service := NewService(
 		fakeRepository{spaces: []Space{{ID: 1, BranchID: 10}}},
